@@ -305,8 +305,8 @@ lib.GetCFrame = function(self, Object)
 		end
 	end
 end
-lib.SetCFrame = function(self, Object, _CFrame)
-	if self ~= lib then Object = self _CFrame = Object end
+lib.SetCFrame = function(self, Object, _CFrame, RepRoot)
+	if self ~= lib then Object = self _CFrame = Object RepRoot = _CFrame end
 	if typeof(Object) ~= "Instance" or typeof(_CFrame) ~= "CFrame" then return end
 	sethiddenproperty(plr, "SimulationRadius", math.huge)
 	if Object:IsA("BasePart") then
@@ -316,6 +316,9 @@ lib.SetCFrame = function(self, Object, _CFrame)
 			SmoothBody.Position = _CFrame.Position
 		end
 		Object.Velocity = Vector3.new(0, 0.14, 0)
+		if RepRoot and sethiddenproperty then
+			sethiddenproperty(Object, "PhysicsRepRootPart", RepRoot)
+		end
 	elseif Object:IsA("Accessory") then
 		local Handle = Object:FindFirstChild("Handle")
 		if Handle and Handle:IsA("BasePart") then
@@ -325,6 +328,9 @@ lib.SetCFrame = function(self, Object, _CFrame)
 				SmoothBody.Position = _CFrame.Position
 			end
 			Handle.Velocity = Vector3.new(0, 0.14, 0)
+			if RepRoot and sethiddenproperty then
+				sethiddenproperty(Handle, "PhysicsRepRootPart", RepRoot)
+			end
 		end
 	end
 end
