@@ -584,23 +584,92 @@ lib.RandomString = function(self, Length, PossibleText)
         local Index = math.random(1, #PossibleText)
         Result = Result..PossibleText:sub(Index, Index)
     end
-
     return Result
+end
+lib.IsInstanceEqual = function(self, Object1, Object2)
+	if self ~= lib then Object1 = self Object2 = Object1 end
+	if typeof(Object1) ~= "Instance" or typeof(Object2) ~= "Instance" then return false end
+	if Object1.ClassName ~= Object2.ClassName then return false end
+	if Object1.Name ~= Object2.Name then return false end
+	if Object1:IsA("BasePart") then
+		if Object1.Size ~= Object2.Size then return false end
+		if Object1.Color ~= Object2.Color then return false end
+		if Object1:IsA("MeshPart") then
+			if Object1.MeshId ~= Object2.MeshId then return false end
+			if Object1.TextureID ~= Object2.TextureID then return false end
+		end
+		for Index, Mesh1 in Object1:GetChildren() do
+            if Mesh1:IsA("SpecialMesh") then
+                local Mesh2 = Object2:FindFirstChildOfClass("SpecialMesh")
+                if not Mesh2 then return false end
+                if Mesh1.MeshId ~= Mesh2.MeshId then return false end
+                if Mesh1.TextureId ~= Mesh2.TextureId then return false end
+                if Mesh1.VertexColor ~= Mesh2.VertexColor then return false end
+                if Mesh1.Scale ~= Mesh2.Scale then return false end
+                if Mesh1.Offset ~= Mesh2.Offset then return false end
+            end
+        end
+	elseif Object1:IsA("Accessory") then
+		local Handle1 = Object1:FindFirstChild("Handle")
+		local Handle2 = Object2:FindFirstChild("Handle")
+		if (Handle1 and true or false) ~= (Handle2 and true or false) then return false end
+		if Handle1 and Handle2 and Handle1:IsA("BasePart") and Handle2:IsA("BasePart") then
+			if Handle1.Size ~= Handle2.Size then return false end
+			if Handle1.Color ~= Handle2.Color then return false end
+			if Handle1:IsA("MeshPart") then
+				if Handle1.MeshId ~= Handle2.MeshId then return false end
+				if Handle1.TextureID ~= Handle2.TextureID then return false end
+			end
+			for Index, Mesh1 in Handle1:GetChildren() do
+	            if Mesh1:IsA("SpecialMesh") then
+	                local Mesh2 = Handle2:FindFirstChildOfClass("SpecialMesh")
+	                if not Mesh2 then return false end
+	                if Mesh1.MeshId ~= Mesh2.MeshId then return false end
+	                if Mesh1.TextureId ~= Mesh2.TextureId then return false end
+	                if Mesh1.VertexColor ~= Mesh2.VertexColor then return false end
+	                if Mesh1.Scale ~= Mesh2.Scale then return false end
+	                if Mesh1.Offset ~= Mesh2.Offset then return false end
+	            end
+	        end
+		end
+	elseif Object1:IsA("Tool") then
+		local Handle1 = Object1:FindFirstChild("Handle")
+		local Handle2 = Object2:FindFirstChild("Handle")
+		if (Handle1 and true or false) ~= (Handle2 and true or false) then return false end
+		if Handle1 and Handle2 and Handle1:IsA("BasePart") and Handle2:IsA("BasePart") then
+			if Handle1.Size ~= Handle2.Size then return false end
+			if Handle1.Color ~= Handle2.Color then return false end
+			if Handle1:IsA("MeshPart") then
+				if Handle1.MeshId ~= Handle2.MeshId then return false end
+				if Handle1.TextureID ~= Handle2.TextureID then return false end
+			end
+			for Index, Mesh1 in Handle1:GetChildren() do
+	            if Mesh1:IsA("SpecialMesh") then
+	                local Mesh2 = Handle2:FindFirstChildOfClass("SpecialMesh")
+	                if not Mesh2 then return false end
+	                if Mesh1.MeshId ~= Mesh2.MeshId then return false end
+	                if Mesh1.TextureId ~= Mesh2.TextureId then return false end
+	                if Mesh1.VertexColor ~= Mesh2.VertexColor then return false end
+	                if Mesh1.Scale ~= Mesh2.Scale then return false end
+	                if Mesh1.Offset ~= Mesh2.Offset then return false end
+	            end
+	        end
+		end
+	end
+	return true
 end
 lib.Request = function(self, Options)
 	if self ~= lib then Options = self end
-	
 	Options = Options or {}
 	Options.Url = Options.Url or Options.URL
 	Options.URL = nil
 	Options.Method = Options.Method or "GET"
 	Options.Headers = Options.Headers or {}
-
 	if typeof(Options.Body) == "table" then
 		Options.Body = HttpService:JSONEncode(Options.Body)
 		Options.Headers["Content-Type"] = "application/json"
 	end
-	local success, response = pcall(RequestFunction, Options)
+	local Success, response = pcall(RequestFunction, Options)
 	local Result = {
 		Success = false,
 		StatusCode = 0,
@@ -609,7 +678,7 @@ lib.Request = function(self, Options)
 		Headers = {},
 		JsonSuccess = false
 	}
-	if not success or type(response) ~= "table" then
+	if not Success or type(response) ~= "table" then
 		Result.Body = tostring(response)
 		return Result
 	end
@@ -617,7 +686,6 @@ lib.Request = function(self, Options)
 	Result.StatusCode = response.StatusCode or response.Status or response.status or 0
 	Result.Headers = response.Headers or response.headers or {}
 	Result.Success = Result.StatusCode >= 200 and Result.StatusCode < 300
-
 	local ok, decoded = pcall(function()
 		return HttpService:JSONDecode(Result.Body)
 	end)
@@ -625,7 +693,6 @@ lib.Request = function(self, Options)
 		Result.Json = decoded
 		Result.JsonSuccess = true
 	end
-
 	return Result
 end
 lib.PathToObject = function(self, Path)
@@ -1135,6 +1202,7 @@ local Custom = {
 	CoreGui = game:GetService("CoreGui"),
 	Debris = game:GetService("Debris"),
 	StatsService = game:GetService("Stats"),
+	StarterGui = game:GetService("StarterGui"),
 	Lighting = game:GetService("Lighting"),
 	VirtualUser = game:GetService("VirtualUser"),
 	NetworkClient = game:GetService("NetworkClient"),
