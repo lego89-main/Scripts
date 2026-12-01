@@ -332,6 +332,19 @@ lib.SetCFrame = function(self, Object, _CFrame, RepRoot)
 				sethiddenproperty(Handle, "PhysicsRepRootPart", RepRoot)
 			end
 		end
+	elseif Object:IsA("Tool") then
+		local Handle = Object:FindFirstChild("Handle")
+		if Handle and Handle:IsA("BasePart") then
+			Handle.CFrame = _CFrame
+			local SmoothBody = Handle:FindFirstChild("SmoothBody")
+			if SmoothBody then
+				SmoothBody.Position = _CFrame.Position
+			end
+			Handle.Velocity = Vector3.new(0, 0.14, 0)
+			if RepRoot and sethiddenproperty then
+				sethiddenproperty(Handle, "PhysicsRepRootPart", RepRoot)
+			end
+		end
 	end
 end
 lib.GetSize = function(self, Object)
