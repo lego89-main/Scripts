@@ -240,26 +240,21 @@ end
 lib.CreateBody = function(self, Object, Position)
 	if self ~= lib then Object = self Position = Object end
 	if typeof(Object) ~= "Instance" or typeof(Position) ~= "Vector3" then return end
-	local IsAccessory = Object:IsA("Accessory")
-	if IsAccessory then Object:WaitForChild("Handle", 0.15) end
-	if IsAccessory and not Object:FindFirstChild("Handle") then return end
-	
 	workspace.FallenPartsDestroyHeight = 0/0
-	if (IsAccessory and not Object.Handle:FindFirstChild("SmoothBody")) or not Object:FindFirstChild("SmoothBody") then
-		local BodyPosition = Instance.new("BodyPosition")
-		BodyPosition.Parent = IsAccessory and Object.Handle or Object
+	if Object:FindFirstChild("SmoothBody", true) then return end
+	if Object:IsA("BasePart") then
+		local BodyPosition = Instance.new("BodyPosition", Object)
 		BodyPosition.Position = Position
 		BodyPosition.Name = "SmoothBody"
-		BodyPosition.MaxForce = Vector3.new(4000000, 4000000, 400000)
-	end
-	
-	if IsAccessory and Object:FindFirstChild("Handle") then
-		if Object.Handle:FindFirstChild("AccessoryWeld") then
-			Object.Handle.AccessoryWeld:Destroy()
-		end
+		BodyPosition.MaxForce = Vector3.new(40000000, 40000000, 4000000)
+	elseif Object:IsA("Accessory") then
+		if not Object:WaitForChild("Handle", 0.15) then return end
+		local BodyPosition = Instance.new("BodyPosition", Object.Handle)
+		BodyPosition.Position = Position
+		BodyPosition.Name = "SmoothBody"
+		BodyPosition.MaxForce = Vector3.new(40000000, 40000000, 4000000)
 		task.spawn(function()
-			while Object do
-				task.wait()
+			while Object.Parent do
 				local Handle = Object:FindFirstChild("Handle")
 				if Handle then
 					local AccessoryWeld = Handle:FindFirstChild("AccessoryWeld")
@@ -267,8 +262,15 @@ lib.CreateBody = function(self, Object, Position)
 						AccessoryWeld:Destroy()
 					end
 				end
+				task.wait()
 			end
 		end)
+	elseif Object:IsA("Tool") then
+		if not Object:WaitForChild("Handle", 0.15) then return end
+		local BodyPosition = Instance.new("BodyPosition", Object.Handle)
+		BodyPosition.Position = Position
+		BodyPosition.Name = "SmoothBody"
+		BodyPosition.MaxForce = Vector3.new(40000000, 40000000, 4000000)
 	end
 end
 lib.GetCFrame = function(self, Object)
