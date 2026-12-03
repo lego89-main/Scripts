@@ -30,6 +30,7 @@ local Services = {
 	AssetService = GetService("AssetService"),
 }
 
+local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local plr = Services.Players.LocalPlayer
 local RequestFunction = request or http_request or HttpRequest or (syn and syn.request) or (http and http.request) or (fluxus and fluxus.request) or (krnl and krnl.request) or (getgenv and getgenv().request) or (getgenv and getgenv().http_request) or (getgenv and getgenv().HttpRequest) or (getfenv and getfenv().request) or (getfenv and getfenv().http_request) or (getfenv and getfenv().HttpRequest)
 local NotifyScreen, Holder
@@ -66,7 +67,6 @@ lib.LoadAnimation = function(self, Settings)
     local ShouldStop = false
     local Connection
     local Speed = math.max(0, tonumber(SpeedMult) or 1)
-
     function Lib:Stop()
         ShouldStop = true
         if Connection then
@@ -83,7 +83,6 @@ lib.LoadAnimation = function(self, Settings)
     function Lib:IsPlaying()
     	return not ShouldStop
     end
-
     for _, Descendant in ipairs(Model:GetDescendants()) do
         if Descendant:IsA("Motor6D") and Descendant.Part0 and Descendant.Part1 then
             local ParentMotors = MotorMap[Descendant.Part0.Name]
@@ -94,12 +93,10 @@ lib.LoadAnimation = function(self, Settings)
             ParentMotors[Descendant.Part1.Name] = Descendant
         end
     end
-
     local Keyframes = KeyFrameSequence:GetKeyframes()
     table.sort(Keyframes, function(a, b)
         return a.Time < b.Time
     end)
-
     for _, Keyframe in ipairs(Keyframes) do
         for _, Pose in ipairs(Keyframe:GetDescendants()) do
             if Pose:IsA("Pose") and Pose.Weight > 0 and Pose.Parent then
@@ -117,40 +114,33 @@ lib.LoadAnimation = function(self, Settings)
                 end
             end
         end
-
         table.insert(Frames, {
             Time = Keyframe.Time,
             Poses = table.clone(Current)
         })
     end
-
     if #Frames == 0 then
         ShouldStop = true
         return Lib
     end
-
     for _, Data in pairs(Frames[1].Poses) do
         Data.Motor.Transform = Data.CFrame
     end
-
     if #Frames < 2 then
         ShouldStop = true
         return Lib
     end
-
     local FirstTime = Frames[1].Time
     local LastTime = Frames[#Frames].Time
     local Duration = LastTime - FirstTime
     local PlaybackTime = FirstTime
     local Elapsed = 0
     local Segment = 1
-
     local function ApplyFrame(Frame)
         for _, Data in pairs(Frame.Poses) do
             Data.Motor.Transform = Data.CFrame
         end
     end
-
     Connection = Services.RunService.Heartbeat:Connect(function(DeltaTime)
         if ShouldStop then return end
         Elapsed = Elapsed + DeltaTime
@@ -182,9 +172,7 @@ lib.LoadAnimation = function(self, Settings)
             if Start or Finish then
                 Start = Start or Finish
                 Finish = Finish or Start
-                
 				local EasedAlpha
-
 				if Start.EasingStyle == Enum.PoseEasingStyle.Constant then
 				    EasedAlpha = Alpha >= 1 and 1 or 0
 				else
@@ -198,7 +186,6 @@ lib.LoadAnimation = function(self, Settings)
             end
         end
     end)
-    
     function Lib:GetTime()
     	return PlaybackTime
     end
@@ -1216,6 +1203,118 @@ lib.Notify = function(self, Settings)
 		end
 	end)
 end
+lib.Base64 = {}
+lib.Base64.Encode = function(self, String)
+	if self ~= lib.Base64 then String = self end
+	if type(String) ~= "string" then return end
+	return ((String:gsub(".", function(Char)
+		local Byte, Result = Char:byte(), ""
+		for i = 8, 1, -1 do
+			Result = Result..(Byte % 2^i - Byte % 2^(i-1) > 0 and "1" or "0")
+		end
+		return Result
+	end).."0000"):gsub("%d%d%d?%d?%d?%d?", function(Bits)
+		if #Bits < 6 then return "" end
+		local Number = 0
+		for i = 1, 6 do
+			Number = Number + (Bits:sub(i,i) == "1" and 2^(6-i) or 0)
+		end
+		return Alphabet:sub(Number+1, Number+1)
+	end)..({"", "==", "="})[#String % 3 + 1])
+end
+lib.Base64.Decode = function(self, String)
+	if self ~= lib.Base64 then String = self end
+	if type(String) ~= "string" then return end
+	String = String:gsub("[^"..Alphabet.."=]", "")
+	return (String:gsub(".", function(Char)
+		if Char == "=" then return "" end
+		local Number = Alphabet:find(Char)-1
+		local Bits = ""
+		for i = 6, 1, -1 do
+			Bits = Bits..(Number % 2^i - Number % 2^(i-1) > 0 and "1" or "0")
+		end
+		return Bits
+	end):gsub("%d%d%d?%d?%d?%d?%d?%d?", function(Bits)
+		if #Bits ~= 8 then return "" end
+		local Number = 0
+		for i = 1, 8 do
+			Number = Number + (Bits:sub(i,i) == "1" and 2^(8-i) or 0)
+		end
+		return string.char(Number)
+	end))
+end
+lib.TextToBase64 = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Base64:Encode(String)
+end
+lib.Base64ToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Base64:Decode(String)
+end
+lib.Hex = {}
+lib.Hex.Encode = function(self, String)
+	if self ~= lib.Hex then String = self end
+	if type(String) ~= "string" then return end
+	return (String:gsub(".", function(Byte)
+		return string.format("%02X", string.byte(Byte))
+	end))
+end
+lib.Hex.Decode = function(self, String)
+	if self ~= lib.Hex then String = self end
+	if type(String) ~= "string" then return end
+	return (String:gsub("%x%x", function(Byte)
+		return string.char(tonumber(Byte, 16))
+	end))
+end
+lib.TextToHex = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Hex:Encode(String)
+end
+lib.HexToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Hex:Decode(String)
+end
+lib.Escape = {}
+lib.Escape.Encode = function(self, String)
+	if self ~= lib.Escape then String = self end
+	if type(String) ~= "string" then return end
+	return (String:gsub(".", function(Byte)
+		return "\\" .. string.byte(Byte) .. "/"
+	end))
+end
+lib.Escape.Decode = function(self, String)
+	if self ~= lib.Escape then String = self end
+	if type(String) ~= "string" then return end
+	return (String:gsub("\\(%d+)/", function(Byte)
+		return string.char(tonumber(Byte))
+	end))
+end
+lib.TextToEscape = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Escape:Encode(String)
+end
+lib.EscapeToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Escape:Decode(String)
+end
+lib.Text2Escape = lib.TextToEscape
+lib.Escape2Text = lib.EscapeToText
+lib.EscapeEncode = lib.TextToEscape
+lib.EscapeDecode = lib.EscapeToText
+lib.Text2Hex = lib.TextToHex
+lib.Hex2Text = lib.HexToText
+lib.HexEncode = lib.TextToHex
+lib.HexDecode = lib.HexToText
+lib.Text2Base64 = lib.TextToBase64
+lib.Base642Text = lib.Base64ToText
+lib.Base64Encode = lib.TextToBase64
+lib.Base64Decode = lib.Base64ToText
+lib.Toclipboard = lib.Setclipboard
+lib.ToClipboard = lib.Setclipboard
+lib.SetClipboard = lib.Setclipboard
+lib.GetObjectFromPath = lib.PathToObject
+lib.ObjectToPath = lib.GetFullPath
+lib.HttpRequest = lib.Request
 
 local Custom = {
 	plr = plr,
@@ -1239,6 +1338,8 @@ local Env = setmetatable({}, {
 			return plr.Character and plr.Character:FindFirstChildWhichIsA("Humanoid")
 		elseif Key == "Camera" then
 			return workspace.CurrentCamera
+		elseif Key == "Backpack" then
+			return plr:FindFirstChildWhichIsA("Backpack")
 		end
 		return CurrentEnv[Key]
 	end,
