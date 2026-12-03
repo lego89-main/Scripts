@@ -35,6 +35,7 @@ local plr = Services.Players.LocalPlayer
 local RequestFunction = request or http_request or HttpRequest or (syn and syn.request) or (http and http.request) or (fluxus and fluxus.request) or (krnl and krnl.request) or (getgenv and getgenv().request) or (getgenv and getgenv().http_request) or (getgenv and getgenv().HttpRequest) or (getfenv and getfenv().request) or (getfenv and getfenv().http_request) or (getfenv and getfenv().HttpRequest)
 local NotifyScreen, Holder
 local LastWrap
+local IsWritingFile = false
 local lib = {}
 
 local PoseEasingStyles = {
@@ -1117,6 +1118,15 @@ lib.CreateFakeCharacter = function(self, UserId, RigType)
 	if not Success then return end
 	return Character
 end
+lib.WriteFile = function(self, Path, Text)
+	if not writefile then lib:Notify({Title = "Warning!", Text = "Your environment doesn't support writefile.", Duration = 4}) return end
+	task.spawn(function()
+		repeat task.wait() until not IsWritingFile
+		IsWritingFile = true
+		pcall(writefile, Path, Text)
+		IsWritingFile = false
+	end)
+end
 lib.Notify = function(self, Settings)
 	if self ~= lib then Settings = self end
 	local Name, Text, Duration = Settings.Title or Settings[1], Settings.Text or Settings[2], Settings.Duration or Settings[3]
@@ -1315,6 +1325,8 @@ lib.SetClipboard = lib.Setclipboard
 lib.GetObjectFromPath = lib.PathToObject
 lib.ObjectToPath = lib.GetFullPath
 lib.HttpRequest = lib.Request
+lib.SafeWriteFile = lib.WriteFile
+lib.SmartWriteFile = lib.WriteFile
 
 local Custom = {
 	plr = plr,
