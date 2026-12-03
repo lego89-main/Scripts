@@ -1216,7 +1216,7 @@ end
 lib.Base64 = {}
 lib.Base64.Encode = function(self, String)
 	if self ~= lib.Base64 then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	return ((String:gsub(".", function(Char)
 		local Byte, Result = Char:byte(), ""
 		for i = 8, 1, -1 do
@@ -1234,7 +1234,7 @@ lib.Base64.Encode = function(self, String)
 end
 lib.Base64.Decode = function(self, String)
 	if self ~= lib.Base64 then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	String = String:gsub("[^"..Alphabet.."=]", "")
 	return (String:gsub(".", function(Char)
 		if Char == "=" then return "" end
@@ -1264,14 +1264,14 @@ end
 lib.Hex = {}
 lib.Hex.Encode = function(self, String)
 	if self ~= lib.Hex then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	return (String:gsub(".", function(Byte)
 		return string.format("%02X", string.byte(Byte))
 	end))
 end
 lib.Hex.Decode = function(self, String)
 	if self ~= lib.Hex then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	return (String:gsub("%x%x", function(Byte)
 		return string.char(tonumber(Byte, 16))
 	end))
@@ -1287,14 +1287,14 @@ end
 lib.Escape = {}
 lib.Escape.Encode = function(self, String)
 	if self ~= lib.Escape then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	return (String:gsub(".", function(Byte)
 		return "\\" .. string.byte(Byte) .. "/"
 	end))
 end
 lib.Escape.Decode = function(self, String)
 	if self ~= lib.Escape then String = self end
-	if type(String) ~= "string" then return end
+	String = tostring(String)
 	return (String:gsub("\\(%d+)/", function(Byte)
 		return string.char(tonumber(Byte))
 	end))
@@ -1327,6 +1327,7 @@ lib.ObjectToPath = lib.GetFullPath
 lib.HttpRequest = lib.Request
 lib.SafeWriteFile = lib.WriteFile
 lib.SmartWriteFile = lib.WriteFile
+lib.WrapString = lib.QuoteString
 
 local Custom = {
 	plr = plr,
