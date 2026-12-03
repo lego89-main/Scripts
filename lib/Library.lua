@@ -1,12 +1,38 @@
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
+local function GetService(Name)
+	if cloneref then
+		return cloneref(game:GetService(Name))
+	end
+	return game:GetService(Name)
+end
+local Services = {
+	UserService = GetService("UserService"),
+	TestService = GetService("TestService"),
+	RunService = GetService("RunService"),
+	HttpService = GetService("HttpService"),
+	TeleportService = GetService("TeleportService"),
+	TextChatService = GetService("TextChatService"),
+	SoundService = GetService("SoundService"),
+	TweenService = GetService("TweenService"),
+	Players = GetService("Players"),
+	ChatService = GetService("Chat"),
+	CoreGui = GetService("CoreGui"),
+	Debris = GetService("Debris"),
+	StatsService = GetService("Stats"),
+	StarterGui = GetService("StarterGui"),
+	Lighting = GetService("Lighting"),
+	VirtualUser = GetService("VirtualUser"),
+	NetworkClient = GetService("NetworkClient"),
+	ReplicatedStorage = GetService("ReplicatedStorage"),
+	AvatarEditorService = GetService("AvatarEditorService"),
+	MarketplaceService = GetService("MarketplaceService"),
+	ContentProvider = GetService("ContentProvider"),
+	UserInputService = GetService("UserInputService"),
+	AssetService = GetService("AssetService"),
+}
 
-local plr = Players.LocalPlayer
+local plr = Services.Players.LocalPlayer
 local RequestFunction = request or http_request or HttpRequest or (syn and syn.request) or (http and http.request) or (fluxus and fluxus.request) or (krnl and krnl.request) or (getgenv and getgenv().request) or (getgenv and getgenv().http_request) or (getgenv and getgenv().HttpRequest) or (getfenv and getfenv().request) or (getfenv and getfenv().http_request) or (getfenv and getfenv().HttpRequest)
-local NotifyScreen
+local NotifyScreen, Holder
 local LastWrap
 local lib = {}
 
@@ -125,7 +151,7 @@ lib.LoadAnimation = function(self, Settings)
         end
     end
 
-    Connection = RunService.Heartbeat:Connect(function(DeltaTime)
+    Connection = Services.RunService.Heartbeat:Connect(function(DeltaTime)
         if ShouldStop then return end
         Elapsed = Elapsed + DeltaTime
         if Time and Elapsed >= Time then
@@ -162,7 +188,7 @@ lib.LoadAnimation = function(self, Settings)
 				if Start.EasingStyle == Enum.PoseEasingStyle.Constant then
 				    EasedAlpha = Alpha >= 1 and 1 or 0
 				else
-				    EasedAlpha = TweenService:GetValue(
+				    EasedAlpha = Services.TweenService:GetValue(
 				        Alpha,
 				        PoseEasingStyles[Start.EasingStyle] or Enum.EasingStyle.Linear,
 				        Enum.EasingDirection[Start.EasingDirection.Name]
@@ -187,7 +213,7 @@ lib.LoadAccessory = function(self, Accessories, Character)
 		local MaxLength = 200
 		local function FireGroup()
 			if #Group > 0 then
-				game:GetService("ReplicatedStorage")["01_server"]:FireServer(
+				Services.ReplicatedStorage["01_server"]:FireServer(
 					"cmd",
 					"-gh "..table.concat(Group, " ")
 				)
@@ -310,7 +336,9 @@ end
 lib.SetCFrame = function(self, Object, _CFrame, RepRoot)
 	if self ~= lib then Object = self _CFrame = Object RepRoot = _CFrame end
 	if typeof(Object) ~= "Instance" or typeof(_CFrame) ~= "CFrame" then return end
-	sethiddenproperty(plr, "SimulationRadius", math.huge)
+	if sethiddenproperty then
+		sethiddenproperty(plr, "SimulationRadius", math.huge)
+	end
 	if Object:IsA("BasePart") then
 		Object.CFrame = _CFrame
 		local SmoothBody = Object:FindFirstChild("SmoothBody")
@@ -410,7 +438,7 @@ lib.ReanimateAccessory = function(self, Accessories, Character)
 	end
 	task.spawn(function()
 		task.wait(1.5)
-		ReplicatedStorage["01_server"]:FireServer("cmd", "-net")
+		Services.ReplicatedStorage["01_server"]:FireServer("cmd", "-net")
 	end)
 	task.wait(0.05)
 	return Accessorys
@@ -420,61 +448,59 @@ lib.ReanimateCharacter = function(self, Character)
 	if not Character or not plr.Character then return end
 	local char = plr.Character
 	local hum = char and char:FindFirstChildWhichIsA("Humanoid")
-	if hum.Health <= 0 then return end
-	
-	local Twins = {}
-	local ReverseTwins = {}
-	
-	for Index, Value in pairs(char:GetChildren()) do
-		if Value:IsA("BasePart") or Value:IsA("Accessory") then
-			lib:CreateBody(Value, Vector3.new())
-			if Value:IsA("BasePart") then
-				Value.CanCollide = false
-				Value.CanQuery = false
-				Value.CanTouch = false
-			end
-		end
-	end
+	local Thum = Character and Character:FindFirstChildWhichIsA("Humanoid")
+	if not hum or hum.Health <= 0 or not Thum or Thum.Health <= 0 then return end
+	local Reanimation = {}
+	local ReplicateObject = {}
 	for Index1, Value1 in pairs(Character:GetChildren()) do
 		if Value1:IsA("BasePart") or Value1:IsA("Accessory") then
-			for Index2, Value2 in pairs(char:GetChildren()) do
-				if (Value2:IsA("BasePart") or Value2:IsA("Accessory")) and not ReverseTwins[Value2] and Value1.Name == Value2.Name then
-					ReverseTwins[Value2] = Value1
-					Twins[Value1] = Value2
+			for Index1, Value2 in pairs(char:GetChildren()) do
+				if Value2:IsA("BasePart") or Value2:IsA("Accessory") and not ReplicateObject[Value2] then
+					if lib:IsInstanceEqual(Value1, Value2) then
+						ReplicateObject[Value2] = {Value1, Value2}
+					end
 				end
 			end
 		end
 	end
-	local Reanimation = {}
-	local Connection = RunService.PostSimulation:Connect(function()
-		for Index, Value in pairs(Character:GetChildren()) do
-			if Value:IsA("BasePart") then
-				local TargetPart = Twins[Value]
-				if TargetPart then
-					TargetPart.CanCollide = false
-					TargetPart.CanQuery = false
-					TargetPart.CanTouch = false
-					lib:SetCFrame(TargetPart, Value.CFrame)
+	for Index, Value in pairs(char:GetChildren()) do
+		if Value:IsA("BasePart") or Value:IsA("Accessory") then
+			lib:CreateBody(Value, lib:GetCFrame(Value).Position)
+		end
+	end
+	for Index, Value in pairs(hum:GetChildren()) do
+		if Value.Name ~= "mFolder" and Value.Name ~= "Animator" then
+			Value:Destroy()
+		end
+	end
+	for Index, Value in pairs(Thum:GetChildren()) do
+		if Value.Name ~= "mFolder" and Value.Name ~= "Animator" then
+			Value:Destroy()
+		end
+	end
+	workspace.CurrentCamera.CameraSubject = Character
+	plr.Character = Character
+	Humanoid.Health = 0
+	local Connection = lib:FastestLoop(function()
+		for Index, Value in pairs(ReplicateObject) do
+			if Value[1] and Value[2] then
+				lib:SetCFrame(Value[2], lib:GetCFrame(Value[1]))
+				if Value[1]:IsA("BasePart") and Value[2]:IsA("BasePart") then
+					Value[2].CanCollide = false
+					Value[2].AssemblyAngularVelocity = Vector3.zero
 				end
-			elseif Value:IsA("Accessory") then
-				local Handle = Value:FindFirstChild("Handle")
-				local TargetPart = Twins[Value]
-				local TargetHandle = TargetPart and TargetPart:FindFirstChild("Handle")
-				if Handle and TargetHandle then
-					lib:SetCFrame(TargetHandle, Handle.CFrame)
+				if Value[2]:IsA("Accessory") then
+					local Handle = Value[2]:FindFirstChild("Handle")
+					if Handle then
+						Handle.CanCollide = false
+						Handle.AssemblyAngularVelocity = Vector3.zero
+					end
 				end
 			end
 		end
 	end)
-	plr.Character = Character
-	task.wait(4.5)
-	char.Humanoid.Health = 0
-	workspace.CurrentCamera.CameraSubject = Character
 	function Reanimation:Disconnect()
-		if Connection then
-			Connection:Disconnect()
-			Connection = nil
-		end
+		if Connection then Connection:Disconnect() end
 	end
 	return Reanimation
 end
@@ -483,12 +509,12 @@ lib.FastestLoop = function(self, Function)
 	if type(Function) ~= "function" then return end
 	local Settings = {}
 	local Connections = {}
-	Connections[#Connections+1] = RunService.RenderStepped:Connect(Function)
-	Connections[#Connections+1] = RunService.PostSimulation:Connect(Function)
-	Connections[#Connections+1] = RunService.PreSimulation:Connect(Function)
-	Connections[#Connections+1] = RunService.Heartbeat:Connect(Function)
-	Connections[#Connections+1] = RunService.PreRender:Connect(Function)
-	Connections[#Connections+1] = RunService.PreAnimation:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.RenderStepped:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.PostSimulation:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.PreSimulation:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.Heartbeat:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.PreRender:Connect(Function)
+	Connections[#Connections+1] = Services.RunService.PreAnimation:Connect(Function)
 	function Settings:Disconnect()
 		for Index, Value in ipairs(Connections) do
 			Value:Disconnect()
@@ -509,7 +535,7 @@ end
 lib.FindPlayer = function(self, Name, SearchDisplayName, If)
 	if self ~= lib then Name = self SearchDisplayName = Name If = SearchDisplayName end
 	if type(Name) ~= "string" then return end
-	for Index, Value in ipairs(Players:GetPlayers()) do
+	for Index, Value in ipairs(Services.Players:GetPlayers()) do
 		if Value.Name:lower():find(Name:lower()) or (SearchDisplayName and Value.DisplayName:lower():find(Name:lower())) then
 			if typeof(If) ~= "table" or (not If.Humanoid or lib.GetHumanoid(Value)) and (not If.HumanoidRootPart or lib.GetHumanoidRootPart(Value)) then
 				return Value
@@ -520,7 +546,7 @@ end
 lib.ReplaceMotor6DWithWeld = function(self, Object)
 	if self ~= lib then Object = self end
 	if typeof(Object) ~= "Instance" then return end
-	if not Object:IsA("Motor6D") then end
+	if not Object:IsA("Motor6D") then return end
 	local Weld = Instance.new("Weld", Object.Parent)
 	Weld.Name = Object.Name
 	Weld.C0 = Object.C0
@@ -534,7 +560,7 @@ end
 lib.ReplaceWeldWithMotor6D = function(self, Object)
 	if self ~= lib then Object = self end
 	if typeof(Object) ~= "Instance" then return end
-	if not Object:IsA("Weld") and not Object:IsA("WeldConstraint") then end
+	if not Object:IsA("Weld") and not Object:IsA("WeldConstraint") then return end
 	local Motor6D = Instance.new("Motor6D", Object.Parent)
 	Motor6D.Name = Object.Name
 	Motor6D.C0 = Object.C0
@@ -687,7 +713,7 @@ lib.Request = function(self, Options)
 	Options.Method = Options.Method or "GET"
 	Options.Headers = Options.Headers or {}
 	if typeof(Options.Body) == "table" then
-		Options.Body = HttpService:JSONEncode(Options.Body)
+		Options.Body = Services.HttpService:JSONEncode(Options.Body)
 		Options.Headers["Content-Type"] = "application/json"
 	end
 	local Success, response = pcall(RequestFunction, Options)
@@ -708,7 +734,7 @@ lib.Request = function(self, Options)
 	Result.Headers = response.Headers or response.headers or {}
 	Result.Success = Result.StatusCode >= 200 and Result.StatusCode < 300
 	local ok, decoded = pcall(function()
-		return HttpService:JSONDecode(Result.Body)
+		return Services.HttpService:JSONDecode(Result.Body)
 	end)
 	if ok and type(decoded) == "table" then
 		Result.Json = decoded
@@ -717,7 +743,7 @@ lib.Request = function(self, Options)
 	return Result
 end
 lib.PathToObject = function(self, Path)
-	if self ~= lib then Instance = self end
+	if self ~= lib then Path = self end
     if type(Path) ~= "string" then return end
     local Success, Result = pcall(function()
         local Position = 1
@@ -887,7 +913,7 @@ lib.PathToObject = function(self, Path)
             elseif First == "script" then
                 Object = script
             elseif First == "LocalPlayer" then
-                Object = game:GetService("Players").LocalPlayer
+                Object = Services.Players.LocalPlayer
             else
                 local Ok, Service = pcall(game.GetService, game, First)
                 Object = (Ok and Service) or game:FindFirstChild(First)
@@ -975,7 +1001,7 @@ lib.ToString = function(self, Value, Store)
 	elseif Type == "Vector3" then
 		return "Vector3.new("..(Value==Vector3.new()and ")" or Value.X..", "..Value.Y..", "..Value.Z..")")
 	elseif Type == "CFrame" then
-		local X, Y, Z, R00, R01, R02, R10, R11, R12, R20, R21, R22 = CFrame.new():GetComponents()
+		local X, Y, Z, R00, R01, R02, R10, R11, R12, R20, R21, R22 = Value:GetComponents()
 		return "CFrame.new("..(Value==CFrame.new()and ")" or X..", "..Y..", "..Z..", "..R00..", "..R01..", "..R02..", "..R10..", "..R11..", "..R12..", "..R20..", "..R21..", "..R22..")")
 	elseif Type == "Vector2int16" then
 		return "Vector2int16.new("..(Value==Vector2int16.new()and ")" or Value.X..", "..Value.Y..")")
@@ -1012,7 +1038,7 @@ lib.ToString = function(self, Value, Store)
 	elseif Type == "Enum" then
 		return "Enum."..tostring(Value)
 	elseif Type == "Instance" then
-		return Store[Value] or (Value==game and "game" or Value==workspace and "workspace") or "nil"
+		return (Store and Store[Value]) or (Value == game and "game" or Value == workspace and "workspace") or "nil"
 	elseif Type == "string" then
 		return string.format("%q", Value)
 	elseif Type == "number" or Type == "boolean" or Type == "nil" then
@@ -1041,10 +1067,9 @@ lib.QuoteString = function(self, String)
 end
 lib.TableToString = function(self, Table, Indent)
 	if self ~= lib then Table = self Indent = Table end
-	if typeof(Table) ~= "table" then return end
 	Indent = Indent or 0
 	if typeof(Table) == "string" then
-		return QuoteString(Table)
+		return lib:QuoteString(Table)
 	elseif typeof(Table) == "number" then
 		return tostring(Table)
 	elseif typeof(Table) == "boolean" then
@@ -1090,15 +1115,15 @@ lib.CreateFakeCharacter = function(self, UserId, RigType)
 	if self ~= lib then UserId = self RigType = UserId end
 	if not UserId then UserId = plr.UserId end
 	if type(UserId) == "string" then
-	    local Success, Result = pcall(Players.GetUserIdFromNameAsync, Players, UserId)
+	    local Success, Result = pcall(Services.Players.GetUserIdFromNameAsync, Services.Players, UserId)
 	    if not Success then return end
 	    UserId = Result
 	elseif type(UserId) ~= "number" then return end
-	local Success, Description = pcall(Players.GetHumanoidDescriptionFromUserId, Players, UserId)
+	local Success, Description = pcall(Services.Players.GetHumanoidDescriptionFromUserId, Services.Players, UserId)
 	if not Success then return end
 	local Success, Character = pcall(
-		Players.CreateHumanoidModelFromDescription,
-		Players,
+		Services.Players.CreateHumanoidModelFromDescription,
+		Services.Players,
 		Description,
 		(RigType == Enum.HumanoidRigType.R15 or RigType == Enum.HumanoidRigType.R6) and RigType or Enum.HumanoidRigType.R6
 	)
@@ -1107,47 +1132,39 @@ lib.CreateFakeCharacter = function(self, UserId, RigType)
 end
 lib.Notify = function(self, Settings)
 	if self ~= lib then Settings = self end
-	local Name, Text, Duration = Settings.Name or Settings[1], Settings.Text or Settings[2], Settings.Duration or Settings[3]
-	local TweenService = game:GetService("TweenService")
+	local Name, Text, Duration = Settings.Title or Settings[1], Settings.Text or Settings[2], Settings.Duration or Settings[3]
 	Duration = Duration or 4
-	
 	if not NotifyScreen then
-		NotifyScreen = Instance.new("ScreenGui")
+		NotifyScreen = Instance.new("ScreenGui", Services.CoreGui)
 		NotifyScreen.Name = "Notify"
-		
-		local Holder = Instance.new("Frame", NotifyScreen)
+		NotifyScreen.DisplayOrder = 999999
+		Holder = Instance.new("Frame", NotifyScreen)
 		Holder.Size = UDim2.new(0, 280, 1, -20)
 		Holder.Position = UDim2.new(1, -10, 0, 10)
 		Holder.AnchorPoint = Vector2.new(1, 0)
 		Holder.BackgroundTransparency = 1
-		
 		local List = Instance.new("UIListLayout", Holder)
 		List.Padding = UDim.new(0, 8)
 		List.SortOrder = Enum.SortOrder.LayoutOrder
 		List.HorizontalAlignment = Enum.HorizontalAlignment.Right
 		List.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	end
-	
 	local Wrap = Instance.new("Frame", Holder)
 	Wrap.Size = UDim2.new(1, 0, 0, 66)
 	Wrap.BackgroundTransparency = 1
 	Wrap.ZIndex = 999
-	
 	local Card = Instance.new("Frame", Wrap)
 	Card.Size = UDim2.new(1, 0, 1, 0)
 	Card.Name = "Card"
 	Card.Position = UDim2.new(1.3, 0, 0, 0)
 	Card.BackgroundColor3 = Color3.fromRGB(13, 13, 16)
 	Card.ZIndex = 999
-	
 	local UICorner = Instance.new("UICorner", Card) 
 	UICorner.CornerRadius = UDim.new(0, 3)
-	
 	local UIStroke = Instance.new("UIStroke", Card)
 	UIStroke.Color = Color3.fromRGB(255, 255, 255)
 	UIStroke.Thickness = 1
 	UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	
 	local Title = Instance.new("TextLabel", Card)
 	Title.Size = UDim2.new(1, -24, 0, 18)
 	Title.Position = UDim2.new(0, 12, 0, 8)
@@ -1159,7 +1176,6 @@ lib.Notify = function(self, Settings)
 	Title.TextXAlignment = Enum.TextXAlignment.Left
 	Title.Text = tostring(Name)
 	Title.ZIndex = 999
-	
 	local Message = Instance.new("TextLabel", Card)
 	Message.Size = UDim2.new(1, -24, 0, 26)
 	Message.Position = UDim2.new(0, 12, 0, 28)
@@ -1173,31 +1189,24 @@ lib.Notify = function(self, Settings)
 	Message.TextWrapped = true
 	Message.Text = tostring(Text)
 	Message.ZIndex = 999
-	
 	local Track = Instance.new("Frame", Card)
 	Track.Size = UDim2.new(1, -24, 0, 3)
 	Track.Position = UDim2.new(0, 12, 1, -9)
 	Track.BackgroundColor3 = Color3.fromRGB(38, 38, 44)
 	Track.ZIndex = 999
-	
 	local UICorner = Instance.new("UICorner", Track)
 	UICorner.CornerRadius = UDim.new(1, 0)
-	
 	local Fill = Instance.new("Frame", Track)
 	Fill.Size = UDim2.new(1, 0, 1, 0)
 	Fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	Fill.ZIndex = 999
-	
 	local UICorner = Instance.new("UICorner", Fill)
 	UICorner.CornerRadius = UDim.new(1, 0)
-	
 	LastWrap = Wrap
-
-	TweenService:Create(Card, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2.new(0, 0, 0, 0)}):Play()
-	TweenService:Create(Fill, TweenInfo.new(Duration, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 1, 0)}):Play()
-	
+	Services.TweenService:Create(Card, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2.new(0, 0, 0, 0)}):Play()
+	Services.TweenService:Create(Fill, TweenInfo.new(Duration, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 1, 0)}):Play()
 	task.delay(Duration, function()
-		local out = TweenService:Create(Card, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Position = UDim2.new(1.3, 0, 0, 0)})
+		local out = Services.TweenService:Create(Card, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Position = UDim2.new(1.3, 0, 0, 0)})
 		out:Play()
 		out.Completed:Wait()
 		Wrap:Destroy()
@@ -1209,49 +1218,27 @@ lib.Notify = function(self, Settings)
 end
 
 local Custom = {
-	UserService = game:GetService("UserService"),
-	TestService = game:GetService("TestService"),
-	RunService = game:GetService("RunService"),
-	HttpService = game:GetService("HttpService"),
-	TeleportService = game:GetService("TeleportService"),
-	TextChatService = game:GetService("TextChatService"),
-	UserInput = game:GetService("UserInputService"),
-	SoundService = game:GetService("SoundService"),
-	TweenService = game:GetService("TweenService"),
-	Players = game:GetService("Players"),
-	ChatService = game:GetService("Chat"),
-	CoreGui = game:GetService("CoreGui"),
-	Debris = game:GetService("Debris"),
-	StatsService = game:GetService("Stats"),
-	StarterGui = game:GetService("StarterGui"),
-	Lighting = game:GetService("Lighting"),
-	VirtualUser = game:GetService("VirtualUser"),
-	NetworkClient = game:GetService("NetworkClient"),
-	ReplicatedStorage = game:GetService("ReplicatedStorage"),
-	AvatarEditorService = game:GetService("AvatarEditorService"),
-	MarketplaceService = game:GetService("MarketplaceService"),
-	ContentProvider = game:GetService("ContentProvider"),
-	UserInputService = game:GetService("UserInputService"),
-	AssetService = game:GetService("AssetService"),
 	plr = plr,
-	char = function()
-		return plr.Character
-	end,
-	hrp = function()
-		return plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-	end,
-	hum = function()
-		return plr.Character and plr.Character:FindFirstChildWhichIsA("Humanoid")
-	end,
 	lib = lib,
 	temp = {},
 }
-
+for Index, Value in pairs(Services) do
+	Custom[Index] = Value
+end
 local CurrentEnv = getfenv(2)
 local Env = setmetatable({}, {
 	__index = function(self, Key)
 		if Custom[Key] ~= nil then
 			return Custom[Key]
+		end
+		if Key == "char" then
+			return plr.Character
+		elseif Key == "hrp" then
+			return plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+		elseif Key == "hum" then
+			return plr.Character and plr.Character:FindFirstChildWhichIsA("Humanoid")
+		elseif Key == "Camera" then
+			return workspace.CurrentCamera
 		end
 		return CurrentEnv[Key]
 	end,
