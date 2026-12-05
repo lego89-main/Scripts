@@ -37,6 +37,7 @@ local NotifyScreen, Holder
 local LastWrap
 local IsWritingFile = false
 local lib = {}
+local CommunicatorServer = "://communicatorserver.api-project-net.workers.dev"
 
 local PoseEasingStyles = {
     [Enum.PoseEasingStyle.Linear] = Enum.EasingStyle.Linear,
@@ -948,7 +949,6 @@ lib.GetFullPath = function(self, Instance)
 	if typeof(Instance) ~= "Instance" then return end
     local Path = {}
     local Current = Instance
-
     while Current and Current ~= game do
         local Parent = Current.Parent
         local Name = Current.Name
@@ -980,6 +980,21 @@ lib.GetFullPath = function(self, Instance)
         return "workspace" ..Result:sub(#workspace.Name + 2)
     end
     return "game"..Result
+end
+lib.ConnectToServer = function(self, UserId)
+    if self ~= lib then UserId = self end
+    if type(UserId) ~= "string" then return end
+    local Ok, WS = pcall(function()
+        return WebSocket.connect("wss"..CommunicatorServer.."?userid="..UserId)
+    end)
+    if not Ok then return end
+    return WS
+end
+lib.GetConnectedUser = function()
+    local Ok, Data = pcall(function()
+        return Services.HttpService:JSONDecode(game:HttpGet("http"..CommunicatorServer.."/users"))
+    end)
+    if Ok and type(Data) == "table" then return Data end
 end
 lib.ToString = function(self, Value, Store)
 	if self ~= lib then Value = self Store = Value end
