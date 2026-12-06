@@ -1107,32 +1107,43 @@ lib.PrintTable = function(self, Table)
 		print("Index: ", Index, "Value: ", Value)
 	end
 end
-local function getWritableProperties(className)
-	local result = {}
-	local seen = {}
-	local class = classes[className]
-
-	while class do
-		for _, member in class.Members do
-			if member.MemberType == "Property" and not seen[member.Name] then
-				seen[member.Name] = true
-
-				local tags = member.Tags or {}
-				local writable = not table.find(tags, "ReadOnly")
-					and not table.find(tags, "NotScriptable")
-					and not table.find(tags, "Deprecated")
-					and member.Security.Write == "None"
-
-				if writable then
-					table.insert(result, member.Name)
-				end
+lib.InstanceToSource = function(self, Object)
+	if self ~= lib then Object = self end
+	if typeof(Object) ~= "Instance" then return end
+	local Source = {}
+	local UsedKeys = {}
+	local function GetKey(Name)
+		local Key = Name
+		local Count = 0
+		while UsedKeys[Key] do
+			Count = Count + 1
+			Key = Name..Count
+		end
+		UsedKeys[Key] = true
+		return Key
+	end
+	local function Build(Current, ParentKey)
+		local Key = GetKey(Current.Name)
+		local Path = string.format("Instances[%q]", Key)
+		if ParentKey then
+			Source[#Source+1] = "\n"..Path..' = Instance.new("'..Current.ClassName..'", '..string.format("Instances[%q]", ParentKey)..')'
+		else
+			Source[#Source+1] = "\n"..Path..' = Instance.new("'..Current.ClassName..'")'
+		end
+		for Index, Value in pairs(lib:GetWritableProperties(Current)) do
+			if Index ~= "Parent" then
+				Source[#Source+1] = Path..'["'..Index..'"] = '..lib:ToString(Value)
 			end
 		end
-		class = classes[class.Superclass]
+		for Index, Child in ipairs(Current:GetChildren()) do
+			Build(Child, Key)
+		end
+		return Key
 	end
-
-	table.sort(result)
-	return result
+	Source[#Source+1] = "local Instances = {}"
+	local RootKey = Build(Object)
+	Source[#Source+1] = string.format("return Instances[%q]", RootKey)
+	return table.concat(Source, "\n")
 end
 lib.GetWritableProperties = function(self, Value)
 	if self ~= lib then Value = self end
@@ -1166,9 +1177,130 @@ lib.GetWritableProperties = function(self, Value)
 	end
 	return Properties
 end
+lib.GetReadOnlyProperties = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value) end
+	if not APIDump then
+		APIDump = Services.HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
+		InstanceClasses = {}
+		for Index, Value in APIDump.Classes do
+			InstanceClasses[Value.Name] = Value
+		end
+	end
+	local Class = InstanceClasses[Value]
+	local SeenProperty = {}
+	local Properties = {}
+	while Class do
+		for Index, Value in Class.Members do
+			if Value.MemberType == "Property" and not SeenProperty[Value.Name] then
+				SeenProperty[Value.Name] = true
+				local Tags = Value.Tags or {}
+				local IsReadOnly = table.find(Tags, "ReadOnly") ~= nil and not table.find(Tags, "NotScriptable")
+				if IsReadOnly then
+					if Object then
+						pcall(function()Properties[Value.Name] = Object[Value.Name]end)
+					else
+						Properties[#Properties+1] = Value.Name
+					end
+				end
+			end
+		end
+		Class = InstanceClasses[Class.Superclass]
+	end
+	return Properties
+end
+lib.GetHiddenProperty = function(self, Object, Property)
+	if self ~= lib then Object = self Property = Object end
+	if typeof(Object) ~= "Instance" or type(Property) ~= "string" then return nil, false end
+	local Ok, Res = pcall(function()
+		return Object[Property]
+	end)
+	if Ok then return Res, true end
+	if gethiddenproperty then
+		local Ok, Res = pcall(gethiddenproperty, Object, Property)
+		if Ok then return Res, true end
+	end
+	if isscriptable and setscriptable then
+		local Scriptable = isscriptable(Object, Property)
+		if Scriptable ~= nil then
+			if Scriptable == false then
+				pcall(setscriptable, Object, Property, true)
+			end
+			local Ok, Res = pcall(function()
+				return Object[Property]
+			end)
+			if Scriptable == false then
+				pcall(setscriptable, Object, Property, false)
+			end
+			if Ok then return Res, true end
+		end
+	end
+	return nil, false
+end
+lib.GetHiddenProperties = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value) end
+	if not APIDump then
+		APIDump = Services.HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
+		InstanceClasses = {}
+		for Index, Value in APIDump.Classes do
+			InstanceClasses[Value.Name] = Value
+		end
+	end
+	local Class = InstanceClasses[Value]
+	local SeenProperty = {}
+	local Properties = {}
+	while Class do
+		for Index, Value in Class.Members do
+			if Value.MemberType == "Property" and not SeenProperty[Value.Name] then
+				SeenProperty[Value.Name] = true
+				local Tags = Value.Tags or {}
+				if table.find(Tags, "Hidden") or table.find(Tags, "NotScriptable") then
+					if Object then
+						pcall(function()
+							Properties[Value.Name] = (lib:GetHiddenProperty(Object, Value.Name))
+						end)
+					else
+						Properties[#Properties+1] = Value.Name
+					end
+				end
+			end
+		end
+		Class = InstanceClasses[Class.Superclass]
+	end
+	return Properties
+end
+lib.GetAllProperties = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value) end
+	if not APIDump then
+		APIDump = Services.HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
+		InstanceClasses = {}
+		for Index, Value in APIDump.Classes do
+			InstanceClasses[Value.Name] = Value
+		end
+	end
+	local Class = InstanceClasses[Value]
+	local SeenProperty = {}
+	local Properties = {}
+	while Class do
+		for Index, Value in Class.Members do
+			if Value.MemberType == "Property" and not SeenProperty[Value.Name] then
+				SeenProperty[Value.Name] = true
+				if Object then
+					Properties[Value.Name] = lib:GetHiddenProperty(Object, Value.Name)
+				else
+					Properties[#Properties+1] = Value.Name
+				end
+			end
+		end
+		Class = InstanceClasses[Class.Superclass]
+	end
+	return Properties
+end
 lib.Setclipboard = function(self, Text)
 	if self ~= lib then Text = self end
-	local setclipboard = setclipboard or toclipboard
+	local setclipboard = setclipboard or toclipboard or Setclipboard
 	if setclipboard then
 		setclipboard(tostring(Text))
 	else
@@ -1404,6 +1536,11 @@ lib.HttpRequest = lib.Request
 lib.SafeWriteFile = lib.WriteFile
 lib.SmartWriteFile = lib.WriteFile
 lib.WrapString = lib.QuoteString
+lib.ReadOnlyProperties = lib.GetReadOnlyProperties
+lib.WritableProperties = lib.GetWritableProperties
+lib.HiddenProperties = lib.GetHiddenProperties
+lib.HiddenProperty = lib.GetHiddenProperty
+lib.AllProperties = lib.GetAllProperties
 
 local Custom = {
 	plr = plr,
