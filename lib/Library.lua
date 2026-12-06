@@ -38,6 +38,8 @@ local LastWrap
 local IsWritingFile = false
 local lib = {}
 local CommunicatorServer = "://communicatorserver.api-project-net.workers.dev"
+local APIDump
+local InstanceClasses = {}
 
 local PoseEasingStyles = {
     [Enum.PoseEasingStyle.Linear] = Enum.EasingStyle.Linear,
@@ -1104,6 +1106,65 @@ lib.PrintTable = function(self, Table)
 	for Index, Value in pairs(Table) do
 		print("Index: ", Index, "Value: ", Value)
 	end
+end
+local function getWritableProperties(className)
+	local result = {}
+	local seen = {}
+	local class = classes[className]
+
+	while class do
+		for _, member in class.Members do
+			if member.MemberType == "Property" and not seen[member.Name] then
+				seen[member.Name] = true
+
+				local tags = member.Tags or {}
+				local writable = not table.find(tags, "ReadOnly")
+					and not table.find(tags, "NotScriptable")
+					and not table.find(tags, "Deprecated")
+					and member.Security.Write == "None"
+
+				if writable then
+					table.insert(result, member.Name)
+				end
+			end
+		end
+		class = classes[class.Superclass]
+	end
+
+	table.sort(result)
+	return result
+end
+lib.GetWritableProperties = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value)end
+	if not APIDump then
+		APIDump = HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
+		InstanceClasses = {}
+		for Index, Value in APIDump.Classes do
+			InstanceClasses[Value.Name] = Value
+		end
+	end
+	local Class = InstanceClasses[Value]
+	local SeenProperty = {}
+	local Properties = {}
+	while Class do
+		for Index, Value in Class.Members do
+			if Value.MemberType == "Property" and not SeenProperty[Value.Name] then
+				SeenProperty[Value.Name] = true
+				local Tags = Value.Tags or {}
+				local IsWritable = not table.find(Tags, "ReadOnly") and not table.find(Tags, "NotScriptable") and not table.find(Tags, "Deprecated") and Value.Security.Write == "None"
+				if IsWritable then
+					if Object then
+						pcall(function()Properties[Value.Name] = Object[Value.Name]end)
+					else
+						Properties[#Properties+1] = Value.Name
+					end
+				end
+			end
+		end
+		Class = InstanceClasses[Class.Superclass]
+	end
+	return Properties
 end
 lib.Setclipboard = function(self, Text)
 	if self ~= lib then Text = self end
