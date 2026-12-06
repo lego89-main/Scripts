@@ -1138,7 +1138,7 @@ lib.GetWritableProperties = function(self, Value)
 	if self ~= lib then Value = self end
 	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value)end
 	if not APIDump then
-		APIDump = HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
+		APIDump = Services.HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json"))
 		InstanceClasses = {}
 		for Index, Value in APIDump.Classes do
 			InstanceClasses[Value.Name] = Value
