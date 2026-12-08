@@ -234,7 +234,6 @@ lib.WaitForAccessory = function(self, Settings)
 	if not Settings.Parent then return end
 	local results = {}
 	local conn
-
 	conn = Settings.Parent.ChildAdded:Connect(function(Child)
 		if Child:IsA("Accessory") then
 			results[#results+1] = Child
@@ -246,12 +245,10 @@ lib.WaitForAccessory = function(self, Settings)
 	        end
 	    end
 	end)
-	
 	local start = os.clock()
     while #results < (Settings.Count or 1) and os.clock() - start < (Settings.Timeout or 1) do
         task.wait()
     end
-
 	return results
 end
 lib.CreateBody = function(self, Object, Position)
@@ -327,9 +324,6 @@ end
 lib.SetCFrame = function(self, Object, _CFrame, RepRoot)
 	if self ~= lib then Object = self _CFrame = Object RepRoot = _CFrame end
 	if typeof(Object) ~= "Instance" or typeof(_CFrame) ~= "CFrame" then return end
-	if sethiddenproperty then
-		sethiddenproperty(plr, "SimulationRadius", math.huge)
-	end
 	if Object:IsA("BasePart") then
 		Object.CFrame = _CFrame
 		local SmoothBody = Object:FindFirstChild("SmoothBody")
@@ -1420,6 +1414,838 @@ lib.Notify = function(self, Settings)
 			NotifyScreen = nil
 		end
 	end)
+end
+lib.DetectEncoding = function(self, Text, Detailed)
+	if self ~= lib then Text = self Detailed = Text end
+	if type(Text) ~= "string" or Text == "" then
+		if Detailed then
+			return {}
+		end
+		return { "Unknown" }
+	end
+	local function Clamp(Value, Min, Max)
+		return math.max(Min, math.min(Max, Value))
+	end
+	local function Trim(Value)
+		return (Value:match("^%s*(.-)%s*$"))
+	end
+	local function ToSet(Source)
+		local Set = {}
+		for Item in Source:gmatch("%S+") do
+			Set[Item] = true
+		end
+		return Set
+	end
+	local function BytesToString(Bytes)
+		local Parts = {}
+		for Start = 1, #Bytes, 512 do
+			Parts[#Parts + 1] = string.char(table.unpack(Bytes, Start, math.min(Start + 511, #Bytes)))
+		end
+		return table.concat(Parts)
+	end
+	local function PrintableRatio(Value)
+		local Length = #Value
+		if Length == 0 then
+			return 0
+		end
+		local ValidUtf8 = utf8.len(Value) ~= nil
+		local Good = 0
+		for Index = 1, Length do
+			local Byte = Value:byte(Index)
+			if (Byte >= 32 and Byte <= 126) or Byte == 9 or Byte == 10 or Byte == 13 then
+				Good = Good + 1
+			elseif Byte >= 128 and ValidUtf8 then
+				Good = Good + 1
+			end
+		end
+		return Good / Length
+	end
+	local function AlnumRatio(Value)
+		if #Value == 0 then
+			return 0
+		end
+		local _, Count = Value:gsub("[%w%s]", "")
+		return Count / #Value
+	end
+	local function Entropy(Value)
+		local Counts, Total = {}, #Value
+		for Index = 1, Total do
+			local Byte = Value:byte(Index)
+			Counts[Byte] = (Counts[Byte] or 0) + 1
+		end
+		local Result = 0
+		for _, Count in pairs(Counts) do
+			local P = Count / Total
+			Result = Result - P * math.log(P, 2)
+		end
+		return Result
+	end
+	local function HasShortPeriod(Value, MaxPeriod)
+		for Period = 1, math.min(MaxPeriod, math.floor(#Value / 2)) do
+			if Value:sub(Period + 1) == Value:sub(1, #Value - Period) then
+				return true
+			end
+		end
+		return false
+	end
+	local function IsBalanced(Value)
+		local Stack, InString, Escaped = {}, false, false
+		for Index = 1, #Value do
+			local Char = Value:sub(Index, Index)
+			if InString then
+				if Escaped then
+					Escaped = false
+				elseif Char == "\\" then
+					Escaped = true
+				elseif Char == '"' then
+					InString = false
+				end
+			elseif Char == '"' then
+				InString = true
+			elseif Char == "{" or Char == "[" then
+				Stack[#Stack + 1] = Char
+			elseif Char == "}" or Char == "]" then
+				local Open = table.remove(Stack)
+				if (Char == "}" and Open ~= "{") or (Char == "]" and Open ~= "[") then
+					return false
+				end
+			end
+		end
+		return #Stack == 0 and not InString
+	end
+	local LetterFrequency = {
+		a = 8.17, b = 1.49, c = 2.78, d = 4.25, e = 12.70, f = 2.23, g = 2.02, h = 6.09, i = 6.97,
+		j = 0.15, k = 0.77, l = 4.03, m = 2.41, n = 6.75, o = 7.51, p = 1.93, q = 0.10, r = 5.99,
+		s = 6.33, t = 9.06, u = 2.76, v = 0.98, w = 2.36, x = 0.15, y = 1.97, z = 0.07,
+	}
+	local LetterLog = {}
+	for Letter, Percent in pairs(LetterFrequency) do
+		LetterLog[Letter] = math.log(Percent / 100)
+	end
+	local CommonBigrams = ToSet([[
+		th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve
+		co me de hi ri ro ic ne ea ra ce li ch ll be ma si om ur
+	]])
+	local CommonWords = ToSet([[
+		the be to of and a in that have i it for not on with he as you do at this but his by from
+		they we say her she or an will my one all would there their what so up out if about who get
+		which go me when make can like time no just him know take people into year your good some
+		could them see other than then now look only come its over think also back after use two how
+		our work first well way even new want because any these give day most us is are was were been
+		has had did hello world test password secret flag admin user name hi hey yes please thanks
+		thank love home free game roblox script code data key text message welcome morning night
+	]])
+	local function EnglishScore(Value)
+		Value = Value:sub(1, 2000):lower()
+		local LetterCount, LogSum = 0, 0
+		local Words, WordHits = 0, 0
+		local BigramTotal, BigramHits = 0, 0
+		for Word in Value:gmatch("[a-z]+") do
+			Words = Words + 1
+			if CommonWords[Word] then
+				WordHits = WordHits + 1
+			end
+			for Index = 1, #Word do
+				LogSum = LogSum + LetterLog[Word:sub(Index, Index)]
+				LetterCount = LetterCount + 1
+				if Index < #Word and CommonBigrams[Word:sub(Index, Index + 1)] then
+					BigramHits = BigramHits + 1
+				end
+				if Index < #Word then
+					BigramTotal = BigramTotal + 1
+				end
+			end
+		end
+		if LetterCount < 2 then
+			return 0
+		end
+		local Unigram = Clamp(LogSum / LetterCount + 3.9, 0, 1)
+		local Bigram = BigramTotal > 0 and Clamp(BigramHits / BigramTotal / 0.4, 0, 1) or 0
+		local Vocabulary = Words > 0 and Clamp(WordHits / Words / 0.4, 0, 1) or 0
+		local Coverage = Clamp((LetterCount / #Value) / 0.6, 0, 1)
+		local Score = (0.3 * Unigram + 0.35 * Bigram + 0.35 * Vocabulary) * Coverage
+		if WordHits == 0 then
+			Score = Score * 0.6
+		end
+		return Score
+	end
+	local function ShiftLetters(Value, Shift)
+		return (Value:gsub("[A-Za-z]", function(Char)
+			local Byte = Char:byte()
+			local Base = Byte < 97 and 65 or 97
+			return string.char((Byte - Base + Shift) % 26 + Base)
+		end))
+	end
+	local function Atbash(Value)
+		return (Value:gsub("[A-Za-z]", function(Char)
+			local Byte = Char:byte()
+			local Base = Byte < 97 and 65 or 97
+			return string.char(Base + 25 - (Byte - Base))
+		end))
+	end
+	local Signatures = {
+		{"PNG image", "\137PNG\r\n\26\n"},
+		{"JPEG image", "\255\216\255"},
+		{"GIF image", "GIF8"},
+		{"PDF document", "%PDF"},
+		{"ZIP archive", "PK\3\4"},
+		{"GZIP data", "\31\139"},
+		{"7-Zip archive", "7z\188\175"},
+		{"ELF executable", "\127ELF"},
+		{"Lua bytecode", "\27Lua"},
+		{"SQLite database", "SQLite format 3"},
+		{"RIFF container", "RIFF"},
+		{"Ogg media", "OggS"},
+		{"Roblox model", "<roblox"},
+	}
+	local function FindSignature(Value)
+		for _, Entry in ipairs(Signatures) do
+			if Value:sub(1, #Entry[2]) == Entry[2] then
+				return Entry[1]
+			end
+		end
+		return
+	end
+	local HashByLength = {
+		[8] = {"CRC-32", "Adler-32"},
+		[32] = {"MD5", "NTLM", "MD4"},
+		[40] = {"SHA-1", "RIPEMD-160"},
+		[56] = {"SHA-224", "SHA3-224"},
+		[64] = {"SHA-256", "SHA3-256", "BLAKE2s-256"},
+		[96] = {"SHA-384", "SHA3-384"},
+		[128] = {"SHA-512", "SHA3-512", "Whirlpool"},
+	}
+	local HashPrefixes = {
+		{"^%$2[abxy]?%$%d%d%$[%./%w]+$", "bcrypt Hash"},
+		{"^%$argon2", "Argon2 Hash"},
+		{"^%$1%$", "MD5-crypt Hash"},
+		{"^%$5%$", "SHA-256-crypt Hash"},
+		{"^%$6%$", "SHA-512-crypt Hash"},
+		{"^%$apr1%$", "Apache MD5 Hash"},
+		{"^%$P%$", "phpass Hash"},
+		{"^%$7%$", "scrypt Hash"},
+		{"^{SSHA}", "LDAP SSHA Hash"},
+	}
+	local MorseTable = {
+		[".-"] = "A", ["-..."] = "B", ["-.-."] = "C", ["-.."] = "D", ["."] = "E", ["..-."] = "F",
+		["--."] = "G", ["...."] = "H", [".."] = "I", [".---"] = "J", ["-.-"] = "K", [".-.."] = "L",
+		["--"] = "M", ["-."] = "N", ["---"] = "O", [".--."] = "P", ["--.-"] = "Q", [".-."] = "R",
+		["..."] = "S", ["-"] = "T", ["..-"] = "U", ["...-"] = "V", [".--"] = "W", ["-..-"] = "X",
+		["-.--"] = "Y", ["--.."] = "Z", ["-----"] = "0", [".----"] = "1", ["..---"] = "2",
+		["...--"] = "3", ["....-"] = "4", ["....."] = "5", ["-...."] = "6", ["--..."] = "7",
+		["---.."] = "8", ["----."] = "9", [".-.-.-"] = ".", ["--..--"] = ",", ["..--.."] = "?",
+		[".----."] = "'", ["-.-.--"] = "!", ["-..-."] = "/", ["-.--."] = "(", ["-.--.-"] = ")",
+		[".-..."] = "&", ["---..."] = ":", ["-.-.-."] = ";", ["-...-"] = "=", [".-.-."] = "+",
+		["-....-"] = "-", ["..--.-"] = "_", [".-..-."] = '"', ["...-..-"] = "$", [".--.-."] = "@",
+	}
+	local EntityCodes = {
+		amp = 38, lt = 60, gt = 62, quot = 34, apos = 39, nbsp = 160, copy = 169, reg = 174,
+		trade = 8482, hellip = 8230, mdash = 8212, ndash = 8211, euro = 8364, pound = 163,
+		yen = 165, cent = 162, laquo = 171, raquo = 187, lsquo = 8216, rsquo = 8217,
+		ldquo = 8220, rdquo = 8221, bull = 8226, middot = 183, deg = 176, plusmn = 177,
+		times = 215, divide = 247,
+	}
+	local Base64Index, Base32Index = {}, {}
+	do
+		local Alphabet64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+		for Index = 1, #Alphabet64 do
+			Base64Index[Alphabet64:byte(Index)] = Index - 1
+		end
+		Base64Index[45] = 62
+		Base64Index[95] = 63
+
+		local Alphabet32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+		for Index = 1, #Alphabet32 do
+			Base32Index[Alphabet32:byte(Index)] = Index - 1
+		end
+	end
+	local function DecodeBits(Body, Index, BitsPerChar)
+		local Output, Bits, BitCount = {}, 0, 0
+		for Position = 1, #Body do
+			Bits = Bits * (2 ^ BitsPerChar) + Index[Body:byte(Position)]
+			BitCount = BitCount + BitsPerChar
+			if BitCount >= 8 then
+				BitCount = BitCount - 8
+				local Divisor = 2 ^ BitCount
+				Output[#Output + 1] = math.floor(Bits / Divisor) % 256
+				Bits = Bits % Divisor
+			end
+		end
+		return BytesToString(Output)
+	end
+	local function DecodeBase64(Value)
+		Value = Value:gsub("[\r\n]", "")
+		local Body, Padding = Value:match("^([%w%+/%-_]*)(=*)$")
+		if not Body or #Body == 0 or #Padding > 2 or #Body % 4 == 1 then
+			return nil
+		end
+		if Body:find("[%+/]") and Body:find("[%-_]") then
+			return nil
+		end
+		if #Padding > 0 and (#Body + #Padding) % 4 ~= 0 then
+			return nil
+		end
+		return DecodeBits(Body, Base64Index, 6)
+	end
+	local function DecodeBase32(Value)
+		Value = Value:gsub("[\r\n]", ""):upper()
+		local Body, Padding = Value:match("^([A-Z2-7]+)(=*)$")
+		if not Body then
+			return nil
+		end
+		local Expected = { [0] = 0, [2] = 6, [4] = 4, [5] = 3, [7] = 1 }
+		if Expected[#Body % 8] ~= #Padding then
+			return nil
+		end
+		return DecodeBits(Body, Base32Index, 5)
+	end
+	local function DecodeHex(Value)
+		local Clean = Value:gsub("0[xX]", ""):gsub("\\x", ""):gsub("[%s,:;%-]", "")
+		if Clean == "" or #Clean % 2 ~= 0 or Clean:find("%X") then
+			return nil
+		end
+		local Bytes = {}
+		for Index = 1, #Clean, 2 do
+			Bytes[#Bytes + 1] = tonumber(Clean:sub(Index, Index + 1), 16)
+		end
+		return BytesToString(Bytes), Clean
+	end
+	local function DecodeBinary(Value)
+		if not Value:match("^[01%s_,]+$") then
+			return nil
+		end
+		local Groups = {}
+		for Group in Value:gmatch("[01]+") do
+			Groups[#Groups + 1] = Group
+		end
+		if #Groups == 0 then
+			return nil
+		end
+		local Bytes = {}
+		local Uniform = #Groups > 1
+		for _, Group in ipairs(Groups) do
+			if #Group ~= 7 and #Group ~= 8 then
+				Uniform = false
+			end
+		end
+		if Uniform then
+			for _, Group in ipairs(Groups) do
+				Bytes[#Bytes + 1] = tonumber(Group, 2)
+			end
+		else
+			local Joined = table.concat(Groups)
+			if #Joined % 8 ~= 0 then
+				return nil
+			end
+			for Index = 1, #Joined, 8 do
+				Bytes[#Bytes + 1] = tonumber(Joined:sub(Index, Index + 7), 2)
+			end
+		end
+		return BytesToString(Bytes), #Groups > 1
+	end
+	local function ParseNumbers(Value, Base, MaxDigits, MaxValue)
+		if not Value:match("^[%d%s,;]+$") then
+			return nil
+		end
+		local Numbers = {}
+		for Token in Value:gmatch("%d+") do
+			if #Token > MaxDigits then
+				return nil
+			end
+			local Number = tonumber(Token, Base)
+			if not Number or Number > MaxValue then
+				return nil
+			end
+			Numbers[#Numbers + 1] = Number
+		end
+		if #Numbers == 0 then
+			return nil
+		end
+		return Numbers
+	end
+	local function SafeUtf8Char(Code)
+		if Code < 0 or Code > 0x10FFFF or (Code >= 0xD800 and Code <= 0xDFFF) then
+			return nil
+		end
+		return utf8.char(Code)
+	end
+	local function DecodeUnicodeEscapes(Value)
+		local Count = 0
+		local Result = Value:gsub("\\u([dD][89abAB]%x%x)\\u([dD][c-fC-F]%x%x)", function(High, Low)
+			Count = Count + 1
+			return utf8.char(0x10000 + (tonumber(High, 16) - 0xD800) * 0x400 + (tonumber(Low, 16) - 0xDC00))
+		end)
+		Result = Result:gsub("\\u{(%x+)}", function(Hex)
+			local Char = #Hex <= 6 and SafeUtf8Char(tonumber(Hex, 16))
+			if Char then
+				Count = Count + 1
+			end
+			return Char or nil
+		end)
+		Result = Result:gsub("\\u(%x%x%x%x)", function(Hex)
+			local Char = SafeUtf8Char(tonumber(Hex, 16))
+			if Char then
+				Count = Count + 1
+			end
+			return Char or nil
+		end)
+		Result = Result:gsub("\\U(%x%x%x%x%x%x%x%x)", function(Hex)
+			local Char = SafeUtf8Char(tonumber(Hex, 16))
+			if Char then
+				Count = Count + 1
+			end
+			return Char or nil
+		end)
+		return Result, Count
+	end
+	local function DecodeEntities(Value)
+		local Count = 0
+		local Result = Value:gsub("&(#?%w+);", function(Body)
+			local Code
+			if Body:match("^#[xX]%x+$") then
+				Code = tonumber(Body:sub(3), 16)
+			elseif Body:match("^#%d+$") then
+				Code = tonumber(Body:sub(2))
+			else
+				Code = EntityCodes[Body]
+			end
+			local Char = Code and SafeUtf8Char(Code)
+			if Char then
+				Count = Count + 1
+				return Char
+			end
+			return nil
+		end)
+		return Result, Count
+	end
+	local function DecodeMorse(Value)
+		if not Value:match("^[%.%-/|%s]+$") or not Value:find("[%.%-]") then
+			return nil
+		end
+		local Normalized = Value:gsub("%s*[/|]%s*", " / "):gsub("%s%s%s+", " / ")
+		local Output, Tokens = {}, 0
+		for Token in Normalized:gmatch("%S+") do
+			if Token == "/" then
+				Output[#Output + 1] = " "
+			else
+				local Letter = MorseTable[Token]
+				if not Letter then
+					return nil
+				end
+				Tokens = Tokens + 1
+				Output[#Output + 1] = Letter
+			end
+		end
+		return table.concat(Output), Tokens
+	end
+	local function DecodedQuality(Decoded)
+		if #Decoded == 0 or PrintableRatio(Decoded) < 0.95 then
+			return 0
+		end
+		local Quality = 0.55 + 0.35 * EnglishScore(Decoded)
+		if #Decoded >= 8 then
+			Quality = Quality + 0.1
+		elseif #Decoded <= 2 then
+			Quality = Quality - 0.25
+		elseif #Decoded <= 4 then
+			Quality = Quality - 0.1
+		end
+		if #Decoded <= 6 and AlnumRatio(Decoded) < 0.8 then
+			Quality = Quality * 0.5
+		end
+		return Clamp(Quality, 0.05, 1)
+	end
+	local Results, ByName, Counter = {}, {}, 0
+	local function Add(Name, Confidence, Decoded, Note)
+		Confidence = Clamp(math.floor(Confidence + 0.5), 1, 99)
+		local Existing = ByName[Name]
+		if Existing then
+			if Confidence > Existing.Confidence then
+				Existing.Confidence, Existing.Decoded, Existing.Note = Confidence, Decoded, Note
+			end
+			return
+		end
+		Counter = Counter + 1
+		local Entry = { Name = Name, Confidence = Confidence, Decoded = Decoded, Note = Note, Order = Counter }
+		ByName[Name] = Entry
+		Results[#Results + 1] = Entry
+	end
+	local function AddDecoded(Name, Prior, Floor, Decoded, Note)
+		local Signature = FindSignature(Decoded)
+		local Quality = DecodedQuality(Decoded)
+		if Signature then
+			Quality = math.max(Quality, 0.85)
+			Note = (Note and (Note .. "; ") or "") .. "payload is a " .. Signature
+		end
+		if Quality <= 0 then
+			return false
+		end
+		Add(Name, 100 * Prior * (Floor + (1 - Floor) * Quality), Decoded, Note)
+		return true
+	end
+	local function Finish()
+		table.sort(Results, function(A, B)
+			if A.Confidence ~= B.Confidence then
+				return A.Confidence > B.Confidence
+			end
+			return A.Order < B.Order
+		end)
+		local Filtered = {}
+		for Index, Entry in ipairs(Results) do
+			if Index == 1 or Entry.Confidence >= 20 then
+				Filtered[#Filtered + 1] = Entry
+			end
+		end
+		if Detailed then
+			return Filtered
+		end
+		local Names = {}
+		for _, Entry in ipairs(Filtered) do
+			Names[#Names + 1] = Entry.Name
+		end
+		if #Names == 0 then
+			Names[1] = "Unknown"
+		end
+		return Names
+	end
+	local Trimmed = Trim(Text)
+	if Trimmed == "" then
+		Add("Whitespace", 90)
+		return Finish()
+	end
+	local First4, First2, First3 = Text:sub(1, 4), Text:sub(1, 2), Text:sub(1, 3)
+	if First4 == "\255\254\0\0" or First4 == "\0\0\254\255" then
+		Add("UTF-32 BOM", 98)
+	elseif First2 == "\255\254" or First2 == "\254\255" then
+		Add("UTF-16 BOM", 98)
+	elseif First3 == "\239\187\191" then
+		Add("UTF-8 BOM", 98)
+	end
+	local RawSignature = FindSignature(Text)
+	if RawSignature then
+		Add("Raw " .. RawSignature, 95)
+	end
+	if PrintableRatio(Text) < 0.85 then
+		local _, Nulls = Text:gsub("\0", "")
+		if #Text >= 4 and Nulls / #Text >= 0.7 then
+			Add("UTF-32 (No BOM, Possible)", 55)
+		elseif #Text >= 4 and Nulls / #Text >= 0.4 then
+			Add("UTF-16 (No BOM, Possible)", 60)
+		end
+		if #Text >= 8 then
+			local MaxBits = math.min(8, math.log(#Text, 2))
+			if #Text >= 32 and Entropy(Text) >= 0.92 * MaxBits then
+				Add("Encrypted / Compressed Data (High Entropy)", 60)
+			else
+				Add("Binary Data", 50)
+			end
+		else
+			Add("Binary Data", 40)
+		end
+		return Finish()
+	end
+	local Eng = EnglishScore(Trimmed)
+	do
+		local Head, Body = Trimmed:match("^([%w%-_]+)%.([%w%-_]+)%.[%w%-_]*$")
+		if Head then
+			local HeadJson, BodyJson = DecodeBase64(Head), DecodeBase64(Body)
+			if HeadJson and BodyJson and HeadJson:match("^%s*{") and BodyJson:match("^%s*[%{%[]") then
+				local HasAlg = HeadJson:find('"alg"', 1, true) or HeadJson:find('"typ"', 1, true)
+				Add("JWT", HasAlg and 98 or 88, HeadJson .. "." .. BodyJson, "header and payload are Base64URL JSON")
+			end
+		end
+	end
+	do
+		if Trimmed:match("^[%[{]") and Trimmed:match("[%]}]$") then
+			local Parsed = pcall(function()
+				return game:GetService("HttpService"):JSONDecode(Trimmed)
+			end)
+			if Parsed then
+				Add("JSON", 97)
+			elseif IsBalanced(Trimmed) then
+				if Trimmed:match('"[^"]*"%s*:') then
+					Add("JSON (Possible)", 65)
+				elseif Trimmed:match("[%w_]+%s*=") then
+					Add("Lua Table Literal (Possible)", 55)
+				else
+					Add("Serialized Data (Possible)", 40)
+				end
+			end
+		end
+	end
+	do
+		if Trimmed:match("^<[%a!?/]") and Trimmed:match(">$") then
+			local Lower = Trimmed:lower()
+			local _, Opens = Trimmed:gsub("<", "")
+			local _, Closes = Trimmed:gsub(">", "")
+			local Matched = Opens == Closes and 1 or 0
+			if Lower:match("^<!doctype html") or Lower:find("<html", 1, true) then
+				Add("HTML", 90 + 5 * Matched)
+			elseif Lower:match("^<roblox") then
+				Add("Roblox XML Model", 95)
+			elseif Lower:match("^<%?xml") then
+				Add("XML", 90 + 5 * Matched)
+			else
+				Add("XML / HTML", 60 + 25 * Matched)
+			end
+		end
+	end
+	do
+		local Candidate = Trimmed:gsub("[{}]", "")
+		local Pattern = "^" .. ("%x"):rep(8) .. "%-" .. ("%x"):rep(4) .. "%-" .. ("%x"):rep(4) .. "%-"
+			.. ("%x"):rep(4) .. "%-" .. ("%x"):rep(12) .. "$"
+		if Candidate:match(Pattern) then
+			Add("UUID / GUID", 97)
+		end
+	end
+	for _, Entry in ipairs(HashPrefixes) do
+		if Trimmed:match(Entry[1]) then
+			Add(Entry[2], 96)
+		end
+	end
+	do
+		local _, Count = Trimmed:gsub("%%%x%x", "")
+		if Count > 0 then
+			local Decoded = Trimmed:gsub("%%(%x%x)", function(Hex)
+				return string.char(tonumber(Hex, 16))
+			end)
+			local Density = Clamp(Count * 3 / #Trimmed * 2, 0, 1)
+			Add("URL Encoding", 60 + 25 * DecodedQuality(Decoded) + 14 * Density, Decoded)
+		end
+	end
+	do
+		local Decoded, Count = DecodeEntities(Trimmed)
+		if Count > 0 then
+			Add("HTML Entities", 85 + math.min(Count, 5), Decoded)
+		end
+	end
+	do
+		local Decoded, Count = DecodeUnicodeEscapes(Trimmed)
+		if Count > 0 then
+			Add("Unicode Escape", 88 + 8 * DecodedQuality(Decoded), Decoded)
+		end
+	end
+	do
+		local Count = 0
+		local Decoded = Trimmed:gsub("\\x(%x%x)", function(Hex)
+			Count = Count + 1
+			return string.char(tonumber(Hex, 16))
+		end)
+		if Count > 0 then
+			Add("Hex Escape", 80 + 15 * DecodedQuality(Decoded), Decoded)
+		end
+	end
+	do
+		local Count = 0
+		local Decoded = Trimmed:gsub("[Uu]%+(%x+)", function(Hex)
+			local Char = #Hex <= 6 and SafeUtf8Char(tonumber(Hex, 16))
+			if Char then
+				Count = Count + 1
+			end
+			return Char or nil
+		end)
+		if Count > 0 then
+			local Leftover = Trimmed:gsub("[Uu]%+%x+", ""):gsub("[%s,;]", "")
+			Add("Unicode Codepoint", Leftover == "" and 96 or 75, Decoded)
+		end
+	end
+	do
+		local OctalCount, DecimalCount = 0, 0
+		local OctalDecoded = Trimmed:gsub("\\([0-3][0-7][0-7])", function(Digits)
+			OctalCount = OctalCount + 1
+			return string.char(tonumber(Digits, 8))
+		end)
+		local DecimalDecoded = Trimmed:gsub("\\(%d%d%d)", function(Digits)
+			local Number = tonumber(Digits)
+			if Number > 255 then
+				return nil
+			end
+			DecimalCount = DecimalCount + 1
+			return string.char(Number)
+		end)
+		if OctalCount > 0 then
+			local Quality = DecodedQuality(OctalDecoded)
+			if Quality > 0 then
+				Add("Octal Escape", 70 + 25 * Quality, OctalDecoded)
+			end
+		end
+		if DecimalCount > 0 then
+			local Quality = DecodedQuality(DecimalDecoded)
+			if Quality > 0 then
+				Add("Decimal Escape (Lua)", 70 + 25 * Quality, DecimalDecoded)
+			end
+		end
+	end
+	do
+		local Count = 0
+		local Map = { n = "\n", r = "\r", t = "\t", b = "\b", f = "\f", v = "\v", a = "\a", ["\\"] = "\\", ['"'] = '"', ["'"] = "'" }
+		local Decoded = Trimmed:gsub("\\([nrtbfva\\\"'])", function(Char)
+			Count = Count + 1
+			return Map[Char]
+		end)
+		if Count > 0 then
+			Add("C / Lua Escape", 40 + math.min(Count, 5) * 8, Decoded)
+		end
+	end
+	do
+		local Decoded, Tokens = DecodeMorse(Trimmed)
+		if Decoded and Tokens > 0 then
+			local Base = Tokens >= 3 and 80 or 50
+			Add("Morse Code", Base + 15 * EnglishScore(Decoded), Decoded)
+		end
+	end
+	local HexReadable = false
+	local PureDigits = Trimmed:match("^%d+$") ~= nil
+	do
+		local Decoded, Clean = DecodeHex(Trimmed)
+		if Decoded then
+			local Separated = Clean ~= Trimmed
+			HexReadable = DecodedQuality(Decoded) > 0
+			if not AddDecoded("Hexadecimal", 0.97, 0.5, Decoded, Separated and "byte-separated" or nil)
+				and not ByName["UUID / GUID"] then
+				local Confidence = Separated and 55 or 45
+				if PureDigits then
+					Confidence = 15
+				elseif not Clean:find("%d") then
+					Confidence = 20
+				end
+				Add("Hexadecimal (Non-Text Data)", Confidence, Decoded)
+			end
+		end
+	end
+	do
+		local Decoded, Grouped = DecodeBinary(Trimmed)
+		if Decoded and not AddDecoded("Binary", 0.98, 0.8, Decoded, Grouped and "grouped" or nil) then
+			if #Trimmed >= 16 then
+				Add("Binary (Non-Text Data)", 35, Decoded)
+			end
+		end
+	end
+	do
+		local Separated = Trimmed:find("[%s,;]") ~= nil
+		local Source = Trimmed
+		local Penalty = 1
+		if not Separated then
+			Penalty = 0.8
+			Source = (#Trimmed % 3 == 0 and Trimmed:match("^%d+$")) and Trimmed:gsub("(%d%d%d)", "%1 ") or nil
+		end
+		if Source then
+			local Decimal = ParseNumbers(Source, 10, 3, 255)
+			if Decimal then
+				AddDecoded("Decimal ASCII", 0.95 * Penalty, 0.5, BytesToString(Decimal))
+			end
+			local Octal = ParseNumbers(Source, 8, 3, 255)
+			if Octal then
+				AddDecoded("Octal ASCII", 0.9 * Penalty, 0.5, BytesToString(Octal))
+			end
+			if Separated then
+				local Letters = ParseNumbers(Source, 10, 2, 26)
+				if Letters and #Letters >= 3 then
+					local Chars = {}
+					for Index, Number in ipairs(Letters) do
+						Chars[Index] = Number >= 1 and string.char(64 + Number) or "?"
+					end
+					local Decoded = table.concat(Chars)
+					local Score = EnglishScore(Decoded)
+					if Score >= 0.5 and not Decoded:find("?", 1, true) then
+						Add("A1Z26 Cipher", 45 + 45 * Score, Decoded)
+					end
+				end
+			end
+		end
+	end
+	do
+		local Compact = Trimmed:gsub("[\r\n]", "")
+		local Decoded = #Compact >= 4 and DecodeBase64(Compact)
+		if Decoded then
+			local UrlSafe = Compact:find("[%-_]") ~= nil
+			local Name = UrlSafe and "Base64 URL-safe" or "Base64"
+			if not AddDecoded(Name, 0.97, 0.5, Decoded) and #Compact >= 12 then
+				local Mixed = #Compact >= 16 and Compact:find("%d") and Compact:find("%l") and Compact:find("%u")
+				local Score = 15 + (Compact:find("=") and 20 or 0) + (Mixed and 15 or 0)
+					+ (Compact:find("[%+/%-_]") and 10 or 0)
+				Add(Name .. " (Binary Payload)", math.min(Score, 60), Decoded)
+			end
+		end
+	end
+	do
+		local Compact = Trimmed:gsub("[\r\n]", "")
+		local Decoded = #Compact >= 8 and DecodeBase32(Compact)
+		if Decoded then
+			AddDecoded("Base32", 0.95, 0.5, Decoded)
+		end
+	end
+	do
+		local Names = HashByLength[#Trimmed]
+		if Names and Trimmed:match("^%x+$") then
+			local Base = #Trimmed == 8 and 40 or 72
+			if Trimmed:find("%l") and Trimmed:find("%u") then
+				Base = Base * 0.6
+			end
+			if HasShortPeriod(Trimmed, 16) then
+				Base = Base * 0.4
+			end
+			if HexReadable or ByName["Binary"] then
+				Base = 10
+			elseif PureDigits then
+				Base = Base * 0.15
+			end
+			for Rank, Name in ipairs(Names) do
+				Add(Name .. " Hash (Possible)", Base - (Rank - 1) * 14)
+			end
+		end
+	end
+	do
+		local _, LetterCount = Trimmed:gsub("[A-Za-z]", "")
+		if LetterCount >= 5 and Eng < 0.85 then
+			local BestShift, BestScore, BestText = nil, 0, nil
+			for Shift = 1, 25 do
+				local Shifted = ShiftLetters(Trimmed, Shift)
+				local Score = EnglishScore(Shifted)
+				if Score > BestScore then
+					BestShift, BestScore, BestText = Shift, Score, Shifted
+				end
+			end
+			if BestShift and BestScore >= 0.7 and BestScore - Eng >= 0.3 then
+				local Name = BestShift == 13 and "ROT13" or ("Caesar Cipher (shift " .. (26 - BestShift) .. ")")
+				Add(Name, 100 * Clamp(0.5 + 0.6 * (BestScore - Eng), 0, 0.92), BestText)
+			end
+			local Mirrored = Atbash(Trimmed)
+			local MirroredScore = EnglishScore(Mirrored)
+			if MirroredScore >= 0.7 and MirroredScore - Eng >= 0.3 then
+				Add("Atbash Cipher", 100 * Clamp(0.5 + 0.6 * (MirroredScore - Eng), 0, 0.92), Mirrored)
+			end
+			local Reversed = Trimmed:reverse()
+			local ReversedScore = EnglishScore(Reversed)
+			if ReversedScore >= 0.7 and ReversedScore - Eng >= 0.3 then
+				Add("Reversed Text", 100 * Clamp(0.5 + 0.6 * (ReversedScore - Eng), 0, 0.92), Reversed)
+			end
+		end
+	end
+	do
+		local Strongest = 0
+		for _, Entry in ipairs(Results) do
+			if Entry.Confidence > Strongest then
+				Strongest = Entry.Confidence
+			end
+		end
+		local Printable = PrintableRatio(Trimmed)
+		if Printable >= 0.95 then
+			local HasHighBytes = Trimmed:find("[\128-\255]") ~= nil
+			local Confidence = 15 + 80 * Eng
+			if Strongest >= 60 then
+				Confidence = math.min(Confidence, 45)
+			end
+			if HasHighBytes and utf8.len(Trimmed) then
+				Add("UTF-8 Text", math.max(Confidence, 70))
+			end
+			Add(Eng >= 0.5 and "Plain Text (English)" or "Plain Text", Confidence)
+		end
+		if PureDigits then
+			Add("Numeric String", 40)
+		end
+	end
+	return Finish()
 end
 lib.Base64 = {}
 lib.Base64.Encode = function(self, String)
