@@ -1440,7 +1440,7 @@ lib.SendMessageInChat = function(self, Message, State)
 		local Old = getcallbackvalue and {getcallbackvalue(Services.TextChatService, "OnIncomingMessage"), getcallbackvalue(Services.TextChatService, "OnBubbleAdded")}
 		local Time = os.clock()
 		Services.TextChatService.OnIncomingMessage = function(Data)
-			local Object = (Old[1] and Old[1](data)) or Instance.new("TextChatMessageProperties")
+			local Object = (Old[1] and Old[1](Data)) or Instance.new("TextChatMessageProperties")
 			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (Time - os.clock()) < 1.5 then
 				Object.Text = " "
 				Object.PrefixText = " "
@@ -1448,7 +1448,7 @@ lib.SendMessageInChat = function(self, Message, State)
 			return Object
 		end
 		Services.TextChatService.OnBubbleAdded = function(Data)
-			local Object = (Old[2] and Old[2](data)) or Instance.new("BubbleChatMessageProperties")
+			local Object = (Old[2] and Old[2](Data)) or Instance.new("BubbleChatMessageProperties")
 			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (Time - os.clock()) < 1.5 then
 				Object.TextColor3 = Color3.new(1, 1, 1)
 				Object.BackgroundTransparency = 1
