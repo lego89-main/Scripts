@@ -1337,6 +1337,7 @@ lib.CreateFakeCharacter = function(self, UserId, RigType)
 	return Character
 end
 lib.WriteFile = function(self, Path, Text)
+	if self ~= lib then Path = self Text = Path end
 	if not writefile then lib:Notify({Title = "Warning!", Text = "Your environment doesn't support writefile.", Duration = 4}) return end
 	task.spawn(function()
 		repeat task.wait() until not IsWritingFile
@@ -1430,6 +1431,51 @@ lib.Notify = function(self, Settings)
 			NotifyScreen = nil
 		end
 	end)
+end
+lib.SendMessageInChat = function(self, Message, State)
+	if self ~= lib then Message = self State = Message end
+	if State == 1 then
+		Services.TextChatService.TextChannels.RBXGeneral:DisplaySystemMessage(Message)
+	elseif State == 2 then
+		local Old = {Services.TextChatService.OnIncomingMessage, Services.TextChatService.OnBubbleAdded, false, false}
+		local IsReady = false
+		Services.TextChatService.OnIncomingMessage = function(Data)
+			local Object = Instance.new("TextChatMessageProperties")
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
+				if not Old[3] then
+					Old[3] = true
+					Object.Text = " "
+					Object.PrefixText = " "
+				end
+				Services.TextChatService.OnBubbleAdded = Old[1]
+				IsReady = true
+			end
+			return Object
+		end
+		Services.TextChatService.OnBubbleAdded = function(Data)
+			local Object = Instance.new("BubbleChatMessageProperties")
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
+				if not Old[4] then
+					Old[4] = true
+					Object.TextColor3 = Color3.new(1, 1, 1)
+					Object.BackgroundTransparency = 1
+					Object.TextSize = 1
+				end
+				Services.TextChatService.OnBubbleAdded = Old[2]
+				IsReady = true
+			end
+			return Object
+		end
+		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
+		task.spawn(function()
+			task.wait(1.5)
+			if IsReady then return end
+			Services.TextChatService.OnIncomingMessage = Old[1]
+			Services.TextChatService.OnBubbleAdded = Old[2]
+		end)
+	else
+		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
+	end
 end
 lib.DetectEncoding = function(self, Text, Detailed)
 	if self ~= lib then Text = self Detailed = Text end
@@ -1974,7 +2020,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	do
 		if Trimmed:match("^[%[{]") and Trimmed:match("[%]}]$") then
 			local Parsed = pcall(function()
-				return game:GetService("HttpService"):JSONDecode(Trimmed)
+				return Service.HttpService:JSONDecode(Trimmed)
 			end)
 			if Parsed then
 				Add("JSON", 97)
