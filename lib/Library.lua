@@ -1437,11 +1437,10 @@ lib.SendMessageInChat = function(self, Message, State)
 	if State == 1 then
 		Services.TextChatService.TextChannels.RBXGeneral:DisplaySystemMessage(Message)
 	elseif State == 2 then
-		local Old = getcallbackvalue and {getcallbackvalue(Services.TextChatService, "OnIncomingMessage"), getcallbackvalue(Services.TextChatService, "OnBubbleAdded")}
-		local Time = os.clock()
+		local Old = getcallbackvalue and {getcallbackvalue(Services.TextChatService, "OnIncomingMessage"), getcallbackvalue(Services.TextChatService, "OnBubbleAdded")} or {}
 		Services.TextChatService.OnIncomingMessage = function(Data)
 			local Object = (Old[1] and Old[1](Data)) or Instance.new("TextChatMessageProperties")
-			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (os.clock() - Time) < 1.5 then
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
 				Object.Text = " "
 				Object.PrefixText = " "
 			end
@@ -1449,7 +1448,7 @@ lib.SendMessageInChat = function(self, Message, State)
 		end
 		Services.TextChatService.OnBubbleAdded = function(Data)
 			local Object = (Old[2] and Old[2](Data)) or Instance.new("BubbleChatMessageProperties")
-			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (os.clock() - Time) < 1.5 then
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
 				Object.TextColor3 = Color3.new(1, 1, 1)
 				Object.BackgroundTransparency = 1
 				Object.TextSize = 1
@@ -1457,6 +1456,12 @@ lib.SendMessageInChat = function(self, Message, State)
 			return Object
 		end
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
+		task.spawn(function()
+			task.wait(1.5)
+			if not Old[1] or not Old[2] then return end
+			Services.TextChatService.OnIncomingMessage = Old[1]
+			Services.TextChatService.OnBubbleAdded = Old[2]
+		end)
 	else
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
 	end
