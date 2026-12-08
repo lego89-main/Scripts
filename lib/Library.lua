@@ -1458,7 +1458,6 @@ lib.SendMessageInChat = function(self, Message, State)
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
 		task.spawn(function()
 			task.wait(1.5)
-			if not Old[1] or not Old[2] then return end
 			Services.TextChatService.OnIncomingMessage = Old[1]
 			Services.TextChatService.OnBubbleAdded = Old[2]
 		end)
