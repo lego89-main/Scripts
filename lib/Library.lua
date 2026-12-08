@@ -517,6 +517,11 @@ lib.GetHumanoid = function(self, Player)
 	if typeof(Player) ~= "Instance" or not Player:IsA("Player") then return end
 	return Player.Character and Player.Character:FindFirstChildWhichIsA("Humanoid")
 end
+lib.GetCharacter = function(self, Player)
+	if self ~= lib then Player = self end
+	if not Player or typeof(Player) ~= "Instance" or not Player:IsA("Player") then return end
+	return Player.Character
+end
 lib.FindPlayer = function(self, Name, SearchDisplayName, If)
 	if self ~= lib then Name = self SearchDisplayName = Name If = SearchDisplayName end
 	if type(Name) ~= "string" then return end
@@ -1065,7 +1070,7 @@ lib.QuoteString = function(self, String)
 	return "["..Equal.."["..String.."]"..Equal.."]"
 end
 lib.TableToString = function(self, Table, Indent)
-	if self ~= lib then Table = self Indent = Table end
+	if self ~= lib then Table, Indent = self, Table end
 	Indent = Indent or 0
 	if typeof(Table) == "string" then
 		return lib:QuoteString(Table)
@@ -1078,14 +1083,25 @@ lib.TableToString = function(self, Table, Indent)
 	elseif typeof(Table) == "table" then
 		local Result = "{"
 		local NextIndent = Indent + 1
+		local Padding = string.rep("\t", NextIndent)
+		local Length = 0
+		while Table[Length + 1] ~= nil do
+			Length = Length + 1
+		end
+		for Position = 1, Length do
+			Result = Result.."\n"..Padding..lib:TableToString(Table[Position], NextIndent)..","
+		end
 		for Index, Value in pairs(Table) do
-			Result = Result.."\n"..string.rep("\t", NextIndent)
-			if typeof(Index) == "string" and Index:match("^[%a_][%w_]*$") then
-				Result = Result..Index
-			else
-				Result = Result.."["..lib:TableToString(Index, NextIndent).."]"
+			local IsArrayKey = typeof(Index) == "number" and Index >= 1 and Index <= Length and Index % 1 == 0
+			if not IsArrayKey then
+				Result = Result.."\n"..Padding
+				if typeof(Index) == "string" and Index:match("^[%a_][%w_]*$") then
+					Result = Result..Index
+				else
+					Result = Result.."["..lib:TableToString(Index, NextIndent).."]"
+				end
+				Result = Result.." = "..lib:TableToString(Value, NextIndent)..","
 			end
-			Result = Result.." = "..lib:TableToString(Value, NextIndent)..","
 		end
 		if next(Table) then
 			Result = Result.."\n"..string.rep("\t", Indent)
