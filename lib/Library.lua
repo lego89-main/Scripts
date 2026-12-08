@@ -1441,7 +1441,7 @@ lib.SendMessageInChat = function(self, Message, State)
 		local Time = os.clock()
 		Services.TextChatService.OnIncomingMessage = function(Data)
 			local Object = (Old[1] and Old[1](Data)) or Instance.new("TextChatMessageProperties")
-			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (Time - os.clock()) < 1.5 then
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (os.clock() - Time) < 1.5 then
 				Object.Text = " "
 				Object.PrefixText = " "
 			end
@@ -1449,7 +1449,7 @@ lib.SendMessageInChat = function(self, Message, State)
 		end
 		Services.TextChatService.OnBubbleAdded = function(Data)
 			local Object = (Old[2] and Old[2](Data)) or Instance.new("BubbleChatMessageProperties")
-			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (Time - os.clock()) < 1.5 then
+			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message and (os.clock() - Time) < 1.5 then
 				Object.TextColor3 = Color3.new(1, 1, 1)
 				Object.BackgroundTransparency = 1
 				Object.TextSize = 1
