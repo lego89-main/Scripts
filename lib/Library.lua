@@ -1437,42 +1437,31 @@ lib.SendMessageInChat = function(self, Message, State)
 	if State == 1 then
 		Services.TextChatService.TextChannels.RBXGeneral:DisplaySystemMessage(Message)
 	elseif State == 2 then
-		local Old = {Services.TextChatService.OnIncomingMessage, Services.TextChatService.OnBubbleAdded, false, false}
-		local IsReady = false
+		local Booleans = {false, false}
 		Services.TextChatService.OnIncomingMessage = function(Data)
 			local Object = Instance.new("TextChatMessageProperties")
 			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
-				if not Old[3] then
-					Old[3] = true
+				if not Booleans[1] then
+					Booleans[1] = true
 					Object.Text = " "
 					Object.PrefixText = " "
 				end
-				Services.TextChatService.OnBubbleAdded = Old[1]
-				IsReady = true
 			end
 			return Object
 		end
 		Services.TextChatService.OnBubbleAdded = function(Data)
 			local Object = Instance.new("BubbleChatMessageProperties")
 			if Data.TextSource and Data.TextSource.UserId == plr.UserId and Data.Text == Message then
-				if not Old[4] then
-					Old[4] = true
+				if not Booleans[2] then
+					Booleans[2] = true
 					Object.TextColor3 = Color3.new(1, 1, 1)
 					Object.BackgroundTransparency = 1
 					Object.TextSize = 1
 				end
-				Services.TextChatService.OnBubbleAdded = Old[2]
-				IsReady = true
 			end
 			return Object
 		end
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
-		task.spawn(function()
-			task.wait(1.5)
-			if IsReady then return end
-			Services.TextChatService.OnIncomingMessage = Old[1]
-			Services.TextChatService.OnBubbleAdded = Old[2]
-		end)
 	else
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
 	end
