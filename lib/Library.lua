@@ -28,6 +28,7 @@ local Services = {
 	ContentProvider = GetService("ContentProvider"),
 	UserInputService = GetService("UserInputService"),
 	AssetService = GetService("AssetService"),
+	EncodingService = GetService("EncodingService")
 }
 
 local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -2297,7 +2298,83 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	end
 	return Finish()
 end
+lib.Escape = {}
+lib.Decode = {}
+lib.Encode = {}
 lib.Base64 = {}
+lib.Hex = {}
+
+lib.Encode.Escape = function(self, String)
+	if self ~= lib.Encode then String = self end
+	return lib.Escape:Encode(String)
+end
+lib.Decode.Escape = function(self, String)
+	if self ~= lib.Decode then String = self end
+	return lib.Escape:Decode(String)
+end
+lib.Encode.Hex = function(self, String)
+	if self ~= lib.Encode then String = self end
+	return lib.Hex:Encode(String)
+end
+lib.Decode.Hex = function(self, String)
+	if self ~= lib.Decode then String = self end
+	return lib.Hex:Decode(String)
+end
+lib.Encode.Base64 = function(self, String)
+	if self ~= lib.Encode then String = self end
+	return lib.Base64:Encode(String)
+end
+lib.Decode.Base64 = function(self, String)
+	if self ~= lib.Decode then String = self end
+	return lib.Base64:Decode(String)
+end
+lib.TextToBase64 = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Base64:Encode(String)
+end
+lib.Base64ToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Base64:Decode(String)
+end
+lib.TextToHex = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Hex:Encode(String)
+end
+lib.HexToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Hex:Decode(String)
+end
+lib.TextToEscape = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Escape:Encode(String)
+end
+lib.EscapeToText = function(self, String)
+	if self ~= lib then String = self end
+	return lib.Escape:Decode(String)
+end
+lib.Compress = function(self, String)
+	if self ~= lib then String = self end
+	return buffer.tostring(
+		Service.EncodingService:Base64Encode(
+			Service.EncodingService:CompressBuffer(
+				buffer.fromstring(String),
+				Enum.CompressionAlgorithm.Zstd,
+				1
+			)
+		)
+	)
+end
+lib.Decompress = function(self, String)
+	if self ~= lib then String = self end
+	return buffer.tostring(
+		Service.EncodingService:DecompressBuffer(
+			Service.EncodingService:Base64Decode(
+				buffer.fromstring(String)
+			),
+			Enum.CompressionAlgorithm.Zstd
+		)
+	)
+end
 lib.Base64.Encode = function(self, String)
 	if self ~= lib.Base64 then String = self end
 	String = tostring(String)
@@ -2337,19 +2414,10 @@ lib.Base64.Decode = function(self, String)
 		return string.char(Number)
 	end))
 end
-lib.TextToBase64 = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Base64:Encode(String)
-end
-lib.Base64ToText = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Base64:Decode(String)
-end
-lib.Hex = {}
 lib.Hex.Encode = function(self, String)
 	if self ~= lib.Hex then String = self end
 	String = tostring(String)
-	return (String:gsub(".", function(Byte)
+	return (String:gsub("[\0-\255]", function(Byte)
 		return string.format("%02X", string.byte(Byte))
 	end))
 end
@@ -2360,19 +2428,10 @@ lib.Hex.Decode = function(self, String)
 		return string.char(tonumber(Byte, 16))
 	end))
 end
-lib.TextToHex = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Hex:Encode(String)
-end
-lib.HexToText = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Hex:Decode(String)
-end
-lib.Escape = {}
 lib.Escape.Encode = function(self, String)
 	if self ~= lib.Escape then String = self end
 	String = tostring(String)
-	return (String:gsub(".", function(Byte)
+	return (String:gsub("[\0-\255]", function(Byte)
 		return "\\" .. string.byte(Byte) .. "/"
 	end))
 end
@@ -2380,17 +2439,15 @@ lib.Escape.Decode = function(self, String)
 	if self ~= lib.Escape then String = self end
 	String = tostring(String)
 	return (String:gsub("\\(%d+)/", function(Byte)
-		return string.char(tonumber(Byte))
+	    local Number = tonumber(Byte)
+	    if Number and Number >= 0 and Number <= 255 then
+	        return string.char(Number)
+	    end
+	    return "\\"..Byte.."/"
 	end))
 end
-lib.TextToEscape = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Escape:Encode(String)
-end
-lib.EscapeToText = function(self, String)
-	if self ~= lib then String = self end
-	return lib.Escape:Decode(String)
-end
+lib.CompressString = lib.Compress
+lib.DecompressString = lib.Decompress
 lib.Text2Escape = lib.TextToEscape
 lib.Escape2Text = lib.EscapeToText
 lib.EscapeEncode = lib.TextToEscape
