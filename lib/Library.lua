@@ -1394,6 +1394,13 @@ lib.WriteFile = function(self, Path, Text)
 		IsWritingFile = false
 	end)
 end
+lib.SpeedTest = function(self, Func, ...)
+	if self ~= lib then Func = self end
+	if typeof(Func) ~= "function" then return 0 end
+	local Start = os.clock()
+	pcall(Func, ...)
+	return os.clock() - Start
+end
 lib.Notify = function(self, Settings)
 	if self ~= lib then Settings = self end
 	local Name, Text, Duration = Settings.Title or Settings[1], Settings.Text or Settings[2], Settings.Duration or Settings[3]
