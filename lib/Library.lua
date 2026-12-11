@@ -1183,7 +1183,9 @@ lib.GetWritableProperties = function(self, Value)
 				local IsWritable = not table.find(Tags, "ReadOnly") and not table.find(Tags, "NotScriptable") and not table.find(Tags, "Deprecated") and Value.Security.Write == "None"
 				if IsWritable then
 					if Object then
-						pcall(function()Properties[Value.Name] = Object[Value.Name]end)
+						pcall(function()
+							Properties[Value.Name] = Object[Value.Name]
+						end)
 					else
 						Properties[#Properties+1] = Value.Name
 					end
@@ -1215,7 +1217,9 @@ lib.GetReadOnlyProperties = function(self, Value)
 				local IsReadOnly = table.find(Tags, "ReadOnly") ~= nil and not table.find(Tags, "NotScriptable")
 				if IsReadOnly then
 					if Object then
-						pcall(function()Properties[Value.Name] = Object[Value.Name]end)
+						pcall(function()
+							Properties[Value.Name] = Object[Value.Name]
+						end)
 					else
 						Properties[#Properties+1] = Value.Name
 					end
@@ -1238,8 +1242,8 @@ lib.GetHiddenProperty = function(self, Object, Property)
 		if Ok then return Res, true end
 	end
 	if isscriptable and setscriptable then
-		local Scriptable = isscriptable(Object, Property)
-		if Scriptable ~= nil then
+		local Ok, Scriptable = pcall(function()return isscriptable(Object, Property)end)
+		if Ok and Scriptable ~= nil then
 			if Scriptable == false then
 				pcall(setscriptable, Object, Property, true)
 			end
@@ -1305,7 +1309,9 @@ lib.GetAllProperties = function(self, Value)
 			if Value.MemberType == "Property" and not SeenProperty[Value.Name] then
 				SeenProperty[Value.Name] = true
 				if Object then
-					Properties[Value.Name] = lib:GetHiddenProperty(Object, Value.Name)
+					pcall(function()
+						Properties[Value.Name] = lib:GetHiddenProperty(Object, Value.Name)
+					end)
 				else
 					Properties[#Properties+1] = Value.Name
 				end
@@ -2490,6 +2496,13 @@ lib.WritableProperties = lib.GetWritableProperties
 lib.HiddenProperties = lib.GetHiddenProperties
 lib.HiddenProperty = lib.GetHiddenProperty
 lib.AllProperties = lib.GetAllProperties
+lib.GetReadOnlyInstanceProperties = lib.GetReadOnlyProperties
+lib.GetWritableInstanceProperties = lib.GetWritableProperties
+lib.GetHiddenInstanceProperties = lib.GetHiddenProperties
+lib.GetHiddenInstanceProperty = lib.GetHiddenProperty
+lib.GetAllInatanceProperties = lib.GetAllProperties
+lib.Limit = lib.TweenNumber
+lib.CreateCloneCharacter = lib.CreateFakeCharacter
 
 local Custom = {
 	plr = plr,
