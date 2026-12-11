@@ -63,6 +63,12 @@ local AllowedMethods = {
     WaitForChild = true,
 }
 
+lib.Escape = {}
+lib.Decode = {}
+lib.Encode = {}
+lib.Base64 = {}
+lib.Hex = {}
+
 lib.LoadAnimation = function(self, Settings)
 	if self ~= lib then Settings = self end
 	local Model, KeyFrameSequence, SpeedMult, Time, Loop = Settings.Model or Settings[1], Settings.KeyFrameSequence or Settings[2], Settings.Speed or Settings[3], Settings.Timeout or Settings[4], Settings.Loop or Settings[5]
@@ -1433,6 +1439,22 @@ lib.Notify = function(self, Settings)
 		end
 	end)
 end
+lib.TweenNumber = function(self, From, To, Time, Callback)
+	if self ~= lib then From = self To = From Time = To Callback = Time end
+	if typeof(From) ~= "number" or typeof(To) ~= "number" or typeof(Callback) ~= "function" then return end
+	local Object = Instance.new("NumberValue")
+	Object.Value = From
+	local Connection = Object.Changed:Connect(Callback)
+	local Tween = Services.TweenService:Create(Object, TweenInfo.new(Time or 1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
+		Value = To
+	})
+	Tween:Play()
+	Tween.Completed:Once(function()
+		Connection:Disconnect()
+		Object:Destroy()
+	end)
+	return Tween
+end
 lib.SendMessageInChat = function(self, Message, State)
 	if self ~= lib then Message = self State = Message end
 	if State == 1 then
@@ -2298,12 +2320,6 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	end
 	return Finish()
 end
-lib.Escape = {}
-lib.Decode = {}
-lib.Encode = {}
-lib.Base64 = {}
-lib.Hex = {}
-
 lib.Encode.Escape = function(self, String)
 	if self ~= lib.Encode then String = self end
 	return lib.Escape:Encode(String)
