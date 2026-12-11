@@ -28,7 +28,8 @@ local Services = {
 	ContentProvider = GetService("ContentProvider"),
 	UserInputService = GetService("UserInputService"),
 	AssetService = GetService("AssetService"),
-	EncodingService = GetService("EncodingService")
+	EncodingService = GetService("EncodingService"),
+	ReflectionService = GetService("ReflectionService"),
 }
 
 local Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -1162,6 +1163,40 @@ lib.InstanceToSource = function(self, Object)
 	Source[#Source+1] = string.format("return Instances[%q]", RootKey)
 	return table.concat(Source, "\n")
 end
+lib.GetMethods = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value)end
+	local Method = {}
+	local Members = Services.ReflectionService:GetMethodsOfClass(type(Value) == "string" and Value or Value.ClassName)
+	if not Members then return Method end
+	for Index, Member in pairs(Members) do
+		if Object then
+			pcall(function()
+				Method[Member.Name] = Object[Member.Name]
+			end)
+		else
+			Method[#Method+1] = Member.Name
+		end
+	end
+	return Method
+end
+lib.GetEvents = function(self, Value)
+	if self ~= lib then Value = self end
+	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value)end
+	local Method = {}
+	local Members = Services.ReflectionService:GetEventsOfClass(type(Value) == "string" and Value or Value.ClassName)
+	if not Members then return Method end
+	for Index, Member in pairs(Members) do
+		if Object then
+			pcall(function()
+				Method[Member.Name] = Object[Member.Name]
+			end)
+		else
+			Method[#Method+1] = Member.Name
+		end
+	end
+	return Method
+end
 lib.GetWritableProperties = function(self, Value)
 	if self ~= lib then Value = self end
 	local Object if typeof(Value) == "Instance" then Object = Value Value = Value.ClassName else Value = tostring(Value)end
@@ -2037,7 +2072,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	do
 		if Trimmed:match("^[%[{]") and Trimmed:match("[%]}]$") then
 			local Parsed = pcall(function()
-				return Service.HttpService:JSONDecode(Trimmed)
+				return Services.HttpService:JSONDecode(Trimmed)
 			end)
 			if Parsed then
 				Add("JSON", 97)
@@ -2377,8 +2412,8 @@ end
 lib.Compress = function(self, String)
 	if self ~= lib then String = self end
 	return buffer.tostring(
-		Service.EncodingService:Base64Encode(
-			Service.EncodingService:CompressBuffer(
+		Services.EncodingService:Base64Encode(
+			Services.EncodingService:CompressBuffer(
 				buffer.fromstring(String),
 				Enum.CompressionAlgorithm.Zstd,
 				1
@@ -2389,8 +2424,8 @@ end
 lib.Decompress = function(self, String)
 	if self ~= lib then String = self end
 	return buffer.tostring(
-		Service.EncodingService:DecompressBuffer(
-			Service.EncodingService:Base64Decode(
+		Services.EncodingService:DecompressBuffer(
+			Services.EncodingService:Base64Decode(
 				buffer.fromstring(String)
 			),
 			Enum.CompressionAlgorithm.Zstd
@@ -2503,6 +2538,8 @@ lib.GetHiddenInstanceProperty = lib.GetHiddenProperty
 lib.GetAllInatanceProperties = lib.GetAllProperties
 lib.Limit = lib.TweenNumber
 lib.CreateCloneCharacter = lib.CreateFakeCharacter
+lib.GetInstanceMethod = lib.GetMethods
+lib.GetInstanceEvents = lib.GetEvents
 
 local Custom = {
 	plr = plr,
