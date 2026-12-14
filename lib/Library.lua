@@ -126,10 +126,10 @@ lib.LoadAnimation = function(self, Settings)
                 end
             end
         end
-        table.insert(Frames, {
+        Frames[#Frames+1] = {
             Time = Keyframe.Time,
             Poses = table.clone(Current)
-        })
+        }
     end
     if #Frames == 0 then
         ShouldStop = true
@@ -171,10 +171,10 @@ lib.LoadAnimation = function(self, Settings)
                 return
             end
         end
-        while Segment < #Frames - 1 and PlaybackTime >= Frames[Segment + 1].Time do
+        while Segment < #Frames - 1 and PlaybackTime >= Frames[Segment+1].Time do
             Segment = Segment + 1
         end
-        local Frame1, Frame2 = Frames[Segment], Frames[Segment + 1]
+        local Frame1, Frame2 = Frames[Segment], Frames[Segment+1]
         local Interval = Frame2.Time - Frame1.Time
         local Alpha = Interval > 0 and math.clamp((PlaybackTime - Frame1.Time) / Interval, 0, 1) or 1
         for Name, Motor in pairs(Motors) do
@@ -227,7 +227,7 @@ lib.LoadAccessory = function(self, Accessories, Character)
 			if #test > MaxLength then
 				FireGroup()
 			end
-			table.insert(Group, id)
+			Group[#Group+1] = id
 		end
 		FireGroup()
 	end)
@@ -769,12 +769,12 @@ lib.PathToObject = function(self, Path)
                     if Next == "n" then Next = "\n"
                     elseif Next == "t" then Next = "\t"
                     elseif Next == "r" then Next = "\r" end
-                    Buffer[#Buffer + 1] = Next
+                    Buffer[#Buffer+1] = Next
                 elseif Char == Quote then
                     Position = Position + 1
                     break
                 else
-                    Buffer[#Buffer + 1] = Char
+                    Buffer[#Buffer+1] = Char
                 end
                 Position = Position + 1
             end
@@ -937,7 +937,7 @@ lib.PathToObject = function(self, Path)
                 end
                 Position = Position + #Method
                 if not AllowedMethods[Method] then
-                    error("Unsupported method: " .. Method)
+                    error("Unsupported method: "..Method)
                 end
                 if typeof(Object) ~= "Instance" then
                     error("Method call on non-instance")
@@ -945,7 +945,7 @@ lib.PathToObject = function(self, Path)
                 local Args, Count = ReadArguments()
                 Object = Object[Method](Object, table.unpack(Args, 1, Count))
             else
-                error("Unexpected character: " .. Char)
+                error("Unexpected character: "..Char)
             end
         end
         return Object
@@ -966,7 +966,7 @@ lib.GetFullPath = function(self, Instance)
         if Parent then
             for i, Child in ipairs(Parent:GetChildren()) do
                 if Child.Name == Name then
-                    table.insert(SameName, Child)
+                	SameName[#SameName+1] = Child
                     if Child == Current then
                         Index = i
                     end
@@ -986,7 +986,7 @@ lib.GetFullPath = function(self, Instance)
     if Instance == workspace then
         return "workspace"
     elseif Instance:IsDescendantOf(workspace) then
-        return "workspace" ..Result:sub(#workspace.Name + 2)
+        return "workspace"..Result:sub(#workspace.Name + 2)
     end
     return "game"..Result
 end
@@ -1037,13 +1037,13 @@ lib.ToString = function(self, Value, Store, Indent)
 	elseif Type == "NumberSequence" then
 		local Points = {}
 		for _, Point in ipairs(Value.Keypoints) do
-			table.insert(Points, "NumberSequenceKeypoint.new("..Point.Time..", "..Point.Value..", "..Point.Envelope..")")
+			Points[#Points+1] = "NumberSequenceKeypoint.new("..Point.Time..", "..Point.Value..", "..Point.Envelope..")"
 		end
 		return "NumberSequence.new({"..table.concat(Points, ", ").."})"
 	elseif Type == "ColorSequence" then
 		local Points = {}
 		for _, Point in ipairs(Value.Keypoints) do
-			table.insert(Points, "ColorSequenceKeypoint.new("..Point.Time..", "..lib:ToString(Point.Value)..")")
+			Points[#Points+1] = "ColorSequenceKeypoint.new("..Point.Time..", "..lib:ToString(Point.Value)..")"
 		end
 		return "ColorSequence.new({"..table.concat(Points, ", ").."})"
 	elseif Type == "EnumItem" then
@@ -1061,7 +1061,7 @@ lib.ToString = function(self, Value, Store, Indent)
 		local NextIndent = Indent + 1
 		local Padding = string.rep("\t", NextIndent)
 		local Length = 0
-		while Value[Length + 1] ~= nil do
+		while Value[Length+1] ~= nil do
 			Length = Length + 1
 		end
 		for Position = 1, Length do
@@ -1132,13 +1132,13 @@ lib.TableToString = function(self, Table, Indent)
 	elseif Type == "NumberSequence" then
 		local Points = {}
 		for _, Point in ipairs(Table.Keypoints) do
-			table.insert(Points, "NumberSequenceKeypoint.new("..Point.Time..", "..Point.Table..", "..Point.Envelope..")")
+			Points[#Points+1] = "NumberSequenceKeypoint.new("..Point.Time..", "..Point.Table..", "..Point.Envelope..")"
 		end
 		return "NumberSequence.new({"..table.concat(Points, ", ").."})"
 	elseif Type == "ColorSequence" then
 		local Points = {}
 		for _, Point in ipairs(Table.Keypoints) do
-			table.insert(Points, "ColorSequenceKeypoint.new("..Point.Time..", "..lib:ToString(Point.Table)..")")
+			Points[#Points+1] = "ColorSequenceKeypoint.new("..Point.Time..", "..lib:ToString(Point.Table)..")"
 		end
 		return "ColorSequence.new({"..table.concat(Points, ", ").."})"
 	elseif Type == "EnumItem" then
@@ -1156,7 +1156,7 @@ lib.TableToString = function(self, Table, Indent)
 		local NextIndent = Indent + 1
 		local Padding = string.rep("\t", NextIndent)
 		local Length = 0
-		while Table[Length + 1] ~= nil do
+		while Table[Length+1] ~= nil do
 			Length = Length + 1
 		end
 		for Position = 1, Length do
@@ -1599,6 +1599,588 @@ lib.SendMessageInChat = function(self, Message, State)
 		Services.TextChatService.TextChannels.RBXGeneral:SendAsync(Message)
 	end
 end
+lib.Minify = function(self, Src, KeepNames)
+	if self ~= lib then Src = self KeepNames = Message end
+	KeepNames = typeof(KeepNames) == "boolean" and KeepNames or false
+	local Keywords = {
+		["and"] = true, ["break"] = true, ["do"] = true, ["else"] = true,
+		["elseif"] = true, ["end"] = true, ["false"] = true, ["for"] = true,
+		["function"] = true, ["if"] = true, ["in"] = true, ["local"] = true,
+		["nil"] = true, ["not"] = true, ["or"] = true, ["repeat"] = true,
+		["return"] = true, ["then"] = true, ["true"] = true, ["until"] = true,
+		["while"] = true,
+	}
+	local ExprEndTypes = {
+		Ident = true, Number = true, String = true, InterpEnd = true,
+		[")"] = true, ["]"] = true, ["}"] = true,
+	}
+	local ExprEndValues = { ["true"] = true, ["false"] = true, ["nil"] = true, ["..."] = true }
+	local MultiOps = {
+		"...", "..=", "//=", "==", "~=", "<=", ">=", "..", "//", "::", "->",
+		"+=", "-=", "*=", "/=", "%=", "^=",
+	}
+	local n = #Src
+	local function MatchLongBracket(Pos)
+		if Pos > n or string.sub(Src, Pos, Pos) ~= "[" then
+			return
+		end
+		local j = Pos + 1
+		while j <= n and string.sub(Src, j, j) == "=" do
+			j = j + 1
+		end
+		if j <= n and string.sub(Src, j, j) == "[" then
+			local Eq = j - Pos - 1
+			local Close = "]"..string.rep("=", Eq).."]"
+			local s, e = string.find(Src, Close, j + 1, true)
+			if s and e then
+				return e + 1, j + 1
+			end
+			return n + 1, j + 1
+		end
+		return
+	end
+	local function ToSingleLineString(RawLong, ContentStartRel)
+		local HasClose = string.sub(RawLong, -1, -1) == "]"
+		local Body = HasClose and string.sub(RawLong, ContentStartRel, #RawLong - ContentStartRel + 1) or string.sub(RawLong, ContentStartRel)
+		if string.sub(Body, 1, 1) == "\r" and string.sub(Body, 2, 2) == "\n" then
+			Body = string.sub(Body, 3)
+		elseif string.sub(Body, 1, 1) == "\n" then
+			Body = string.sub(Body, 2)
+		end
+		local Esc = string.gsub(Body, "\\", "\\\\")
+		Esc = string.gsub(Esc, "\r\n", "\\n")
+		Esc = string.gsub(Esc, "\n", "\\n")
+		Esc = string.gsub(Esc, "\r", "\\r")
+		Esc = string.gsub(Esc, "\t", "\\t")
+		local DQuote = '"'..string.gsub(Esc, '"', '\\"')..'"'
+		local SQuote = "'"..string.gsub(Esc, "'", "\\'").."'"
+		return #DQuote <= #SQuote and DQuote or SQuote
+	end
+	local function LexQuotedString(Start)
+		local q = string.sub(Src, Start, Start)
+		local j = Start + 1
+		while j <= n do
+			local c = string.sub(Src, j, j)
+			if c == "\\" then
+				j = j + 2
+			elseif c == q then
+				j = j + 1
+				break
+			else
+				j = j + 1
+			end
+		end
+		return string.sub(Src, Start, j - 1), j
+	end
+	local function LexInterpSegment(Start, IsStart)
+		local j = Start + 1
+		while j <= n do
+			local c = string.sub(Src, j, j)
+			if c == "\\" then
+				j = j + 2
+			elseif c == "{" then
+				local Seg = string.gsub(string.gsub(string.sub(Src, Start, j), "\r\n", "\\n"), "\n", "\\n")
+				return { t = IsStart and "InterpStart" or "InterpMid", v = Seg }, j + 1, true
+			elseif c == "`" then
+				local Seg = string.gsub(string.gsub(string.sub(Src, Start, j), "\r\n", "\\n"), "\n", "\\n")
+				return { t = IsStart and "String" or "InterpEnd", v = Seg }, j + 1, false
+			else
+				j = j + 1
+			end
+		end
+		local Seg = string.gsub(string.gsub(string.sub(Src, Start, n), "\r\n", "\\n"), "\n", "\\n")
+		return { t = IsStart and "String" or "InterpEnd", v = Seg }, n + 1, false
+	end
+	local function IsDigit(c)
+		local b = string.byte(c)
+		return b ~= nil and b >= 48 and b <= 57
+	end
+	local function IsHex(c)
+		local b = string.byte(c)
+		return b ~= nil and ((b >= 48 and b <= 57) or (b >= 65 and b <= 70) or (b >= 97 and b <= 102))
+	end
+	local function IsAlpha(c)
+		local b = string.byte(c)
+		return b ~= nil and ((b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95)
+	end
+	local function IsAlnum(c)
+		return IsAlpha(c) or IsDigit(c)
+	end
+	local Tokens = {}
+	local InterpStack = {}
+	local BraceDepth = 0
+	local i = 1
+	while i <= n do
+		local ch = string.sub(Src, i, i)
+		if ch == " " or ch == "\t" or ch == "\r" or ch == "\n" or ch == "\f" or ch == "\v" then
+			i = i + 1
+		elseif ch == "-" and i + 1 <= n and string.sub(Src, i + 1, i + 1) == "-" then
+			local lb = (i + 2 <= n and string.sub(Src, i + 2, i + 2) == "[") and (MatchLongBracket(i + 2)) or nil
+			if lb then
+				i = lb
+			else
+				local nl = string.find(Src, "\n", i + 2, true)
+				i = nl and (nl + 1) or (n + 1)
+			end
+		elseif ch == "[" then
+			local lb, ContentStart = MatchLongBracket(i)
+			if lb and ContentStart then
+				local Raw = string.sub(Src, i, lb - 1)
+				Tokens[#Tokens+1] = { t = "String", v = ToSingleLineString(Raw, ContentStart - i + 1) }
+				i = lb
+			else
+				Tokens[#Tokens+1] = { t = "[", v = "[" }
+				i = i + 1
+			end
+		elseif ch == '"' or ch == "'" then
+			local s, NextI = LexQuotedString(i)
+			Tokens[#Tokens+1] = { t = "String", v = s }
+			i = NextI
+		elseif ch == "`" then
+			local Tok, NextI, HasExpr = LexInterpSegment(i, true)
+			Tokens[#Tokens+1] = Tok
+			i = NextI
+			if HasExpr then
+				InterpStack[#InterpStack+1] = BraceDepth
+				BraceDepth = BraceDepth + 1
+			end
+		elseif ch == "}" and #InterpStack > 0 and BraceDepth - 1 == InterpStack[#InterpStack] then
+			BraceDepth = BraceDepth - 1
+			local Tok, NextI, HasExpr = LexInterpSegment(i, false)
+			Tokens[#Tokens+1] = Tok
+			i = NextI
+			if HasExpr then
+				BraceDepth = BraceDepth + 1
+			else
+				table.remove(InterpStack)
+			end
+		elseif ch == "{" then
+			BraceDepth = BraceDepth + 1
+			Tokens[#Tokens+1] = { t = "{", v = "{" }
+			i = i + 1
+		elseif ch == "}" then
+			BraceDepth = math.max(0, BraceDepth - 1)
+			Tokens[#Tokens+1] = { t = "}", v = "}" }
+			i = i + 1
+		elseif IsDigit(ch) or (ch == "." and i + 1 <= n and IsDigit(string.sub(Src, i + 1, i + 1))) then
+			local j = i
+			local Prefix = string.lower(string.sub(Src, j, j + 1))
+			local IsPlainDec = true
+			if Prefix == "0x" then
+				IsPlainDec = false
+				j = j + 2
+				while j <= n and (IsHex(string.sub(Src, j, j)) or string.sub(Src, j, j) == "_") do
+					j = j + 1
+				end
+			elseif Prefix == "0b" then
+				IsPlainDec = false
+				j = j + 2
+				while j <= n do
+					local c = string.sub(Src, j, j)
+					if c == "0" or c == "1" or c == "_" then
+						j = j + 1
+					else
+						break
+					end
+				end
+			else
+				while j <= n and (IsDigit(string.sub(Src, j, j)) or string.sub(Src, j, j) == "_") do
+					j = j + 1
+				end
+				if j <= n and string.sub(Src, j, j) == "." and not (j + 1 <= n and string.sub(Src, j + 1, j + 1) == ".") then
+					j = j + 1
+					while j <= n and (IsDigit(string.sub(Src, j, j)) or string.sub(Src, j, j) == "_") do
+						j = j + 1
+					end
+				end
+				if j <= n and (string.sub(Src, j, j) == "e" or string.sub(Src, j, j) == "E") then
+					IsPlainDec = false
+					j = j + 1
+					if j <= n and (string.sub(Src, j, j) == "+" or string.sub(Src, j, j) == "-") then
+						j = j + 1
+					end
+					while j <= n and (IsDigit(string.sub(Src, j, j)) or string.sub(Src, j, j) == "_") do
+						j = j + 1
+					end
+				end
+			end
+			local NumVal = string.gsub(string.sub(Src, i, j - 1), "_", "")
+			if IsPlainDec and string.find(NumVal, ".", 1, true) then
+				NumVal = string.gsub(NumVal, "0+$", "")
+				NumVal = string.gsub(NumVal, "%.$", "")
+				if string.sub(NumVal, 1, 2) == "0." and #NumVal > 2 and IsDigit(string.sub(NumVal, 3, 3)) then
+					NumVal = string.sub(NumVal, 2)
+				end
+				if NumVal == "" then
+					NumVal = "0"
+				end
+			end
+			Tokens[#Tokens+1] = { t = "Number", v = NumVal }
+			i = j
+		elseif IsAlpha(ch) then
+			local j = i + 1
+			while j <= n and IsAlnum(string.sub(Src, j, j)) do
+				j = j + 1
+			end
+			local Word = string.sub(Src, i, j - 1)
+			Tokens[#Tokens+1] = { t = Keywords[Word] and "Keyword" or "Ident", v = Word }
+			i = j
+		else
+			local MatchedOp = nil
+			for _, Op in ipairs(MultiOps) do
+				if string.sub(Src, i, i + #Op - 1) == Op then
+					MatchedOp = Op
+					break
+				end
+			end
+			if MatchedOp then
+				Tokens[#Tokens+1] = { t = "Op", v = MatchedOp }
+				i = i + #MatchedOp
+			elseif string.find("()[];:,.", ch, 1, true) then
+				Tokens[#Tokens+1] = { t = ch, v = ch }
+				i = i + 1
+			else
+				Tokens[#Tokens+1] = { t = "Op", v = ch }
+				i = i + 1
+			end
+		end
+	end
+	local CallClean = {}
+	local Idx = 1
+	while Idx <= #Tokens do
+		local Tok = Tokens[Idx]
+		local Prev = CallClean[#CallClean]
+		local Handled = false
+		if Tok.t == "(" and Prev and (Prev.t == "Ident" or Prev.t == ")" or Prev.t == "]") then
+			if Idx + 2 <= #Tokens and Tokens[Idx+1].t == "String" and Tokens[Idx + 2].t == ")" then
+				CallClean[#CallClean+1] = Tokens[Idx+1]
+				Idx = Idx + 3
+				Handled = true
+			elseif Idx + 1 <= #Tokens and Tokens[Idx+1].t == "{" then
+				local Depth = 0
+				local j = Idx + 1
+				while j <= #Tokens do
+					if Tokens[j].t == "{" then
+						Depth = Depth + 1
+					elseif Tokens[j].t == "}" then
+						Depth = Depth - 1
+						if Depth == 0 then
+							break
+						end
+					end
+					j = j + 1
+				end
+				if Depth == 0 and j + 1 <= #Tokens and Tokens[j+1].t == ")" then
+					for k = Idx + 1, j do
+						CallClean[#CallClean+1] = Tokens[k]
+					end
+					Idx = j + 2
+					Handled = true
+				end
+			end
+		end
+		if not Handled then
+			CallClean[#CallClean+1] = Tok
+			Idx = Idx + 1
+		end
+	end
+	local Clean = {}
+	BraceDepth = 0
+	for k, Tok in ipairs(CallClean) do
+		if Tok.t == "{" then
+			BraceDepth = BraceDepth + 1
+			Clean[#Clean+1] = Tok
+		elseif Tok.t == "}" then
+			BraceDepth = math.max(0, BraceDepth - 1)
+			if #Clean > 0 and (Clean[#Clean].t == "," or Clean[#Clean].t == ";") then
+				table.remove(Clean)
+			end
+			Clean[#Clean+1] = Tok
+		elseif Tok.t == ";" then
+			if BraceDepth > 0 then
+				Clean[#Clean+1] = { t = ",", v = "," }
+			else
+				local PrevTok = Clean[#Clean]
+				local NextTok = CallClean[k+1]
+				local PrevEndsExpr = PrevTok ~= nil and (ExprEndTypes[PrevTok.t] == true or ExprEndValues[PrevTok.v] == true)
+				if PrevEndsExpr and NextTok ~= nil and NextTok.t == "(" then
+					Clean[#Clean+1] = Tok
+				end
+			end
+		else
+			Clean[#Clean+1] = Tok
+		end
+	end
+	if not KeepNames then
+		local FirstChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+		local RestChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+		local function EncodeName(Num)
+			local n1 = #FirstChars
+			if Num < n1 then
+				return string.sub(FirstChars, Num + 1, Num + 1)
+			end
+			Num = Num - n1
+			local n2 = #RestChars
+			local Chars = { string.sub(FirstChars, (Num % n1) + 1, (Num % n1) + 1) }
+			Num = math.floor(Num / n1)
+			while Num > 0 do
+				Num = Num - 1
+				Chars[#Chars+1] = string.sub(RestChars, (Num % n2) + 1, (Num % n2) + 1)
+				Num = math.floor(Num / n2)
+			end
+			return table.concat(Chars)
+		end
+		local AllIdents = {}
+		for _, Tok in ipairs(Clean) do
+			if Tok.t == "Ident" then
+				AllIdents[Tok.v] = true
+			end
+		end
+		local Scopes = { {} }
+		local BlockStack = {}
+		local FuncCounters = { 0 }
+		local function Lookup(Name)
+			for s = #Scopes, 1, -1 do
+				if Scopes[s][Name] then
+					return Scopes[s][Name]
+				end
+			end
+			return
+		end
+		local function Declare(Name)
+			if Name == "self" then
+				Scopes[#Scopes][Name] = "self"
+				return "self"
+			end
+			local Active = {}
+			for _, s in ipairs(Scopes) do
+				for _, v in pairs(s) do
+					Active[v] = true
+				end
+			end
+			while true do
+				local cIdx = FuncCounters[#FuncCounters]
+				FuncCounters[#FuncCounters] = cIdx + 1
+				local Cand = EncodeName(cIdx)
+				if not Keywords[Cand] and not Active[Cand] and not AllIdents[Cand] then
+					Scopes[#Scopes][Name] = Cand
+					return Cand
+				end
+			end
+		end
+		local function SkipType(Pos)
+			if Pos <= #Clean and Clean[Pos].t == ":" then
+				Pos = Pos + 1
+				local da, dp, db = 0, 0, 0
+				while Pos <= #Clean do
+					local t = Clean[Pos]
+					if t.t == "Op" and t.v == "<" then
+						da = da + 1
+					elseif t.t == "Op" and t.v == ">" then
+						if da > 0 then
+							da = da - 1
+						end
+					elseif t.t == "(" then
+						dp = dp + 1
+					elseif t.t == ")" then
+						if dp == 0 then
+							break
+						end
+						dp = dp - 1
+					elseif t.t == "{" then
+						db = db + 1
+					elseif t.t == "}" then
+						if db == 0 then
+							break
+						end
+						db = db - 1
+					elseif da == 0 and dp == 0 and db == 0 then
+						if t.t == "," or t.t == "=" or t.t == ";" or (t.t == "Op" and t.v == "=") or t.t == "Keyword" then
+							break
+						end
+					end
+					Pos = Pos + 1
+				end
+			end
+			return Pos
+		end
+		BraceDepth = 0
+		local ti = 1
+		while ti <= #Clean do
+			local Tok = Clean[ti]
+			if Tok.t == "{" then
+				BraceDepth = BraceDepth + 1
+				ti = ti + 1
+			elseif Tok.t == "}" then
+				BraceDepth = math.max(0, BraceDepth - 1)
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "do" then
+				local Top = BlockStack[#BlockStack]
+				if Top ~= "for" and Top ~= "while" then
+					Scopes[#Scopes+1] = {}
+					BlockStack[#BlockStack+1] = "do"
+				else
+					BlockStack[#BlockStack] = Top.."_do"
+				end
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "then" then
+				Scopes[#Scopes+1] = {}
+				BlockStack[#BlockStack+1] = "then"
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and (Tok.v == "else" or Tok.v == "elseif") then
+				if #Scopes > 0 then
+					Scopes[#Scopes] = {}
+				end
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "repeat" then
+				Scopes[#Scopes+1] = {}
+				BlockStack[#BlockStack+1] = "repeat"
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "until" then
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "while" then
+				BlockStack[#BlockStack+1] = "while"
+				Scopes[#Scopes+1] = {}
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "for" then
+				BlockStack[#BlockStack+1] = "for"
+				Scopes[#Scopes+1] = {}
+				ti = ti + 1
+				while ti <= #Clean and not ((Clean[ti].t == "Op" and Clean[ti].v == "=") or (Clean[ti].t == "Keyword" and Clean[ti].v == "in")) do
+					if Clean[ti].t == "Ident" then
+						Clean[ti].v = Declare(Clean[ti].v)
+						ti = SkipType(ti + 1)
+					else
+						ti = ti + 1
+					end
+				end
+			elseif Tok.t == "Keyword" and Tok.v == "end" then
+				if #BlockStack > 0 then
+					local b = table.remove(BlockStack)
+					if b == "function" and #FuncCounters > 1 then
+						table.remove(FuncCounters)
+					end
+				end
+				if #Scopes > 1 then
+					table.remove(Scopes)
+				end
+				ti = ti + 1
+			elseif Tok.t == "Keyword" and Tok.v == "local" then
+				if ti + 1 <= #Clean and Clean[ti+1].t == "Keyword" and Clean[ti+1].v == "function" then
+					if ti + 2 <= #Clean and Clean[ti + 2].t == "Ident" then
+						Clean[ti + 2].v = Declare(Clean[ti + 2].v)
+					end
+					ti = ti + 2
+				else
+					local j = ti + 1
+					local Lhs = {}
+					while j <= #Clean do
+						if Clean[j].t == "Ident" then
+							Lhs[#Lhs+1] = j
+							j = SkipType(j + 1)
+							if j <= #Clean and Clean[j].t == "," then
+								j = j + 1
+							else
+								break
+							end
+						else
+							break
+						end
+					end
+					for _, lIdx in ipairs(Lhs) do
+						Clean[lIdx].v = Declare(Clean[lIdx].v)
+					end
+					ti = j
+				end
+			elseif Tok.t == "Keyword" and Tok.v == "function" then
+				BlockStack[#BlockStack+1] = "function"
+				Scopes[#Scopes+1] = {}
+				FuncCounters[#FuncCounters+1] = 0
+				local k = ti + 1
+				local IsMethod = false
+				while k <= #Clean and Clean[k].t ~= "(" do
+					if Clean[k].t == ":" then
+						IsMethod = true
+					end
+					if k == ti + 1 and Clean[k].t == "Ident" then
+						local Mapped = Lookup(Clean[k].v)
+						if Mapped then
+							Clean[k].v = Mapped
+						end
+					end
+					k = k + 1
+				end
+				if IsMethod then
+					Scopes[#Scopes]["self"] = "self"
+				end
+				if k <= #Clean and Clean[k].t == "(" then
+					k = k + 1
+					while k <= #Clean and Clean[k].t ~= ")" do
+						if Clean[k].t == "Ident" then
+							Clean[k].v = Declare(Clean[k].v)
+							k = SkipType(k + 1)
+						else
+							k = k + 1
+						end
+					end
+					if k <= #Clean and Clean[k].t == ")" then
+						k = SkipType(k + 1)
+					end
+				end
+				ti = k
+			elseif Tok.t == "Ident" then
+				local Prev = ti > 1 and Clean[ti - 1] or nil
+				local IsTableKey = BraceDepth > 0 and ti + 1 <= #Clean and Clean[ti+1].t == "Op" and Clean[ti+1].v == "="
+				if (Prev and (Prev.t == "." or Prev.t == ":")) or IsTableKey then
+					ti = ti + 1
+				else
+					local Mapped = Lookup(Tok.v)
+					if Mapped then
+						Tok.v = Mapped
+					end
+					ti = ti + 1
+				end
+			else
+				ti = ti + 1
+			end
+		end
+	end
+	if #Clean == 0 then
+		return ""
+	end
+	local Out = { Clean[1].v }
+	for k = 2, #Clean do
+		local Prev = Clean[k - 1]
+		local Curr = Clean[k]
+		local NeedSpace = false
+		if Prev.t ~= "InterpStart" and Prev.t ~= "InterpMid" and Curr.t ~= "InterpMid" and Curr.t ~= "InterpEnd" then
+			local pLast = string.sub(Prev.v, -1, -1)
+			local cFirst = string.sub(Curr.v, 1, 1)
+			if IsAlnum(pLast) and IsAlnum(cFirst) then
+				NeedSpace = true
+			elseif (Prev.t == "Number" and cFirst == ".") or (pLast == "." and (Curr.t == "Number" or cFirst == ".")) then
+				NeedSpace = true
+			elseif pLast == "-" and cFirst == "-" then
+				NeedSpace = true
+			elseif pLast == "[" and (cFirst == "[" or cFirst == "=") then
+				NeedSpace = true
+			elseif pLast == "/" and cFirst == "/" then
+				NeedSpace = true
+			elseif pLast == ":" and cFirst == ":" then
+				NeedSpace = true
+			elseif string.find("=~<>+-*/%^.", pLast, 1, true) and cFirst == "=" then
+				NeedSpace = true
+			elseif pLast == "-" and cFirst == ">" then
+				NeedSpace = true
+			end
+		end
+		if NeedSpace then
+			Out[#Out+1] = " "
+		end
+		Out[#Out+1] = Curr.v
+	end
+	return table.concat(Out)
+end
 lib.DetectEncoding = function(self, Text, Detailed)
 	if self ~= lib then Text = self Detailed = Text end
 	if type(Text) ~= "string" or Text == "" then
@@ -1623,7 +2205,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	local function BytesToString(Bytes)
 		local Parts = {}
 		for Start = 1, #Bytes, 512 do
-			Parts[#Parts + 1] = string.char(table.unpack(Bytes, Start, math.min(Start + 511, #Bytes)))
+			Parts[#Parts+1] = string.char(table.unpack(Bytes, Start, math.min(Start + 511, #Bytes)))
 		end
 		return table.concat(Parts)
 	end
@@ -1687,7 +2269,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 			elseif Char == '"' then
 				InString = true
 			elseif Char == "{" or Char == "[" then
-				Stack[#Stack + 1] = Char
+				Stack[#Stack+1] = Char
 			elseif Char == "}" or Char == "]" then
 				local Open = table.remove(Stack)
 				if (Char == "}" and Open ~= "{") or (Char == "]" and Open ~= "[") then
@@ -1851,7 +2433,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 			if BitCount >= 8 then
 				BitCount = BitCount - 8
 				local Divisor = 2 ^ BitCount
-				Output[#Output + 1] = math.floor(Bits / Divisor) % 256
+				Output[#Output+1] = math.floor(Bits / Divisor) % 256
 				Bits = Bits % Divisor
 			end
 		end
@@ -1861,13 +2443,13 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		Value = Value:gsub("[\r\n]", "")
 		local Body, Padding = Value:match("^([%w%+/%-_]*)(=*)$")
 		if not Body or #Body == 0 or #Padding > 2 or #Body % 4 == 1 then
-			return nil
+			return
 		end
 		if Body:find("[%+/]") and Body:find("[%-_]") then
-			return nil
+			return
 		end
 		if #Padding > 0 and (#Body + #Padding) % 4 ~= 0 then
-			return nil
+			return
 		end
 		return DecodeBits(Body, Base64Index, 6)
 	end
@@ -1875,35 +2457,35 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		Value = Value:gsub("[\r\n]", ""):upper()
 		local Body, Padding = Value:match("^([A-Z2-7]+)(=*)$")
 		if not Body then
-			return nil
+			return
 		end
 		local Expected = { [0] = 0, [2] = 6, [4] = 4, [5] = 3, [7] = 1 }
 		if Expected[#Body % 8] ~= #Padding then
-			return nil
+			return
 		end
 		return DecodeBits(Body, Base32Index, 5)
 	end
 	local function DecodeHex(Value)
 		local Clean = Value:gsub("0[xX]", ""):gsub("\\x", ""):gsub("[%s,:;%-]", "")
 		if Clean == "" or #Clean % 2 ~= 0 or Clean:find("%X") then
-			return nil
+			return
 		end
 		local Bytes = {}
 		for Index = 1, #Clean, 2 do
-			Bytes[#Bytes + 1] = tonumber(Clean:sub(Index, Index + 1), 16)
+			Bytes[#Bytes+1] = tonumber(Clean:sub(Index, Index + 1), 16)
 		end
 		return BytesToString(Bytes), Clean
 	end
 	local function DecodeBinary(Value)
 		if not Value:match("^[01%s_,]+$") then
-			return nil
+			return
 		end
 		local Groups = {}
 		for Group in Value:gmatch("[01]+") do
-			Groups[#Groups + 1] = Group
+			Groups[#Groups+1] = Group
 		end
 		if #Groups == 0 then
-			return nil
+			return
 		end
 		local Bytes = {}
 		local Uniform = #Groups > 1
@@ -1914,42 +2496,42 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		end
 		if Uniform then
 			for _, Group in ipairs(Groups) do
-				Bytes[#Bytes + 1] = tonumber(Group, 2)
+				Bytes[#Bytes+1] = tonumber(Group, 2)
 			end
 		else
 			local Joined = table.concat(Groups)
 			if #Joined % 8 ~= 0 then
-				return nil
+				return
 			end
 			for Index = 1, #Joined, 8 do
-				Bytes[#Bytes + 1] = tonumber(Joined:sub(Index, Index + 7), 2)
+				Bytes[#Bytes+1] = tonumber(Joined:sub(Index, Index + 7), 2)
 			end
 		end
 		return BytesToString(Bytes), #Groups > 1
 	end
 	local function ParseNumbers(Value, Base, MaxDigits, MaxValue)
 		if not Value:match("^[%d%s,;]+$") then
-			return nil
+			return
 		end
 		local Numbers = {}
 		for Token in Value:gmatch("%d+") do
 			if #Token > MaxDigits then
-				return nil
+				return
 			end
 			local Number = tonumber(Token, Base)
 			if not Number or Number > MaxValue then
-				return nil
+				return
 			end
-			Numbers[#Numbers + 1] = Number
+			Numbers[#Numbers+1] = Number
 		end
 		if #Numbers == 0 then
-			return nil
+			return
 		end
 		return Numbers
 	end
 	local function SafeUtf8Char(Code)
 		if Code < 0 or Code > 0x10FFFF or (Code >= 0xD800 and Code <= 0xDFFF) then
-			return nil
+			return
 		end
 		return utf8.char(Code)
 	end
@@ -1998,26 +2580,26 @@ lib.DetectEncoding = function(self, Text, Detailed)
 				Count = Count + 1
 				return Char
 			end
-			return nil
+			return
 		end)
 		return Result, Count
 	end
 	local function DecodeMorse(Value)
 		if not Value:match("^[%.%-/|%s]+$") or not Value:find("[%.%-]") then
-			return nil
+			return
 		end
 		local Normalized = Value:gsub("%s*[/|]%s*", " / "):gsub("%s%s%s+", " / ")
 		local Output, Tokens = {}, 0
 		for Token in Normalized:gmatch("%S+") do
 			if Token == "/" then
-				Output[#Output + 1] = " "
+				Output[#Output+1] = " "
 			else
 				local Letter = MorseTable[Token]
 				if not Letter then
-					return nil
+					return
 				end
 				Tokens = Tokens + 1
-				Output[#Output + 1] = Letter
+				Output[#Output+1] = Letter
 			end
 		end
 		return table.concat(Output), Tokens
@@ -2052,14 +2634,14 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		Counter = Counter + 1
 		local Entry = { Name = Name, Confidence = Confidence, Decoded = Decoded, Note = Note, Order = Counter }
 		ByName[Name] = Entry
-		Results[#Results + 1] = Entry
+		Results[#Results+1] = Entry
 	end
 	local function AddDecoded(Name, Prior, Floor, Decoded, Note)
 		local Signature = FindSignature(Decoded)
 		local Quality = DecodedQuality(Decoded)
 		if Signature then
 			Quality = math.max(Quality, 0.85)
-			Note = (Note and (Note .. "; ") or "") .. "payload is a " .. Signature
+			Note = (Note and (Note.."; ") or "").."payload is a "..Signature
 		end
 		if Quality <= 0 then
 			return false
@@ -2077,7 +2659,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		local Filtered = {}
 		for Index, Entry in ipairs(Results) do
 			if Index == 1 or Entry.Confidence >= 20 then
-				Filtered[#Filtered + 1] = Entry
+				Filtered[#Filtered+1] = Entry
 			end
 		end
 		if Detailed then
@@ -2085,7 +2667,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		end
 		local Names = {}
 		for _, Entry in ipairs(Filtered) do
-			Names[#Names + 1] = Entry.Name
+			Names[#Names+1] = Entry.Name
 		end
 		if #Names == 0 then
 			Names[1] = "Unknown"
@@ -2107,7 +2689,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	end
 	local RawSignature = FindSignature(Text)
 	if RawSignature then
-		Add("Raw " .. RawSignature, 95)
+		Add("Raw "..RawSignature, 95)
 	end
 	if PrintableRatio(Text) < 0.85 then
 		local _, Nulls = Text:gsub("\0", "")
@@ -2135,7 +2717,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 			local HeadJson, BodyJson = DecodeBase64(Head), DecodeBase64(Body)
 			if HeadJson and BodyJson and HeadJson:match("^%s*{") and BodyJson:match("^%s*[%{%[]") then
 				local HasAlg = HeadJson:find('"alg"', 1, true) or HeadJson:find('"typ"', 1, true)
-				Add("JWT", HasAlg and 98 or 88, HeadJson .. "." .. BodyJson, "header and payload are Base64URL JSON")
+				Add("JWT", HasAlg and 98 or 88, HeadJson.."."..BodyJson, "header and payload are Base64URL JSON")
 			end
 		end
 	end
@@ -2176,8 +2758,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 	end
 	do
 		local Candidate = Trimmed:gsub("[{}]", "")
-		local Pattern = "^" .. ("%x"):rep(8) .. "%-" .. ("%x"):rep(4) .. "%-" .. ("%x"):rep(4) .. "%-"
-			.. ("%x"):rep(4) .. "%-" .. ("%x"):rep(12) .. "$"
+		local Pattern = "^"..("%x"):rep(8).."%-"..("%x"):rep(4).."%-"..("%x"):rep(4).."%-"..("%x"):rep(4).."%-"..("%x"):rep(12).."$"
 		if Candidate:match(Pattern) then
 			Add("UUID / GUID", 97)
 		end
@@ -2242,7 +2823,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 		local DecimalDecoded = Trimmed:gsub("\\(%d%d%d)", function(Digits)
 			local Number = tonumber(Digits)
 			if Number > 255 then
-				return nil
+				return
 			end
 			DecimalCount = DecimalCount + 1
 			return string.char(Number)
@@ -2348,7 +2929,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 				local Mixed = #Compact >= 16 and Compact:find("%d") and Compact:find("%l") and Compact:find("%u")
 				local Score = 15 + (Compact:find("=") and 20 or 0) + (Mixed and 15 or 0)
 					+ (Compact:find("[%+/%-_]") and 10 or 0)
-				Add(Name .. " (Binary Payload)", math.min(Score, 60), Decoded)
+				Add(Namereturn" (Binary Payload)", math.min(Score, 60), Decoded)
 			end
 		end
 	end
@@ -2375,7 +2956,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 				Base = Base * 0.15
 			end
 			for Rank, Name in ipairs(Names) do
-				Add(Name .. " Hash (Possible)", Base - (Rank - 1) * 14)
+				Add(Namereturn" Hash (Possible)", Base - (Rank - 1) * 14)
 			end
 		end
 	end
@@ -2391,7 +2972,7 @@ lib.DetectEncoding = function(self, Text, Detailed)
 				end
 			end
 			if BestShift and BestScore >= 0.7 and BestScore - Eng >= 0.3 then
-				local Name = BestShift == 13 and "ROT13" or ("Caesar Cipher (shift " .. (26 - BestShift) .. ")")
+				local Name = BestShift == 13 and "ROT13" or ("Caesar Cipher (shift "..(26 - BestShift)..")")
 				Add(Name, 100 * Clamp(0.5 + 0.6 * (BestScore - Eng), 0, 0.92), BestText)
 			end
 			local Mirrored = Atbash(Trimmed)
@@ -2518,7 +3099,7 @@ lib.Base64.Encode = function(self, String)
 			Number = Number + (Bits:sub(i,i) == "1" and 2^(6-i) or 0)
 		end
 		return Alphabet:sub(Number+1, Number+1)
-	end)..({"", "==", "="})[#String % 3 + 1])
+	end)..({"", "==", "="})[#String % 3+1])
 end
 lib.Base64.Decode = function(self, String)
 	if self ~= lib.Base64 then String = self end
@@ -2559,7 +3140,7 @@ lib.Escape.Encode = function(self, String)
 	if self ~= lib.Escape then String = self end
 	String = tostring(String)
 	return (String:gsub("[\0-\255]", function(Byte)
-		return "\\" .. string.byte(Byte) .. "/"
+		return "\\"..string.byte(Byte).."/"
 	end))
 end
 lib.Escape.Decode = function(self, String)
