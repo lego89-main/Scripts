@@ -1005,8 +1005,9 @@ lib.GetConnectedUser = function()
     end)
     if Ok and type(Data) == "table" then return Data end
 end
-lib.ToString = function(self, Value, Store)
-	if self ~= lib then Value = self Store = Value end
+lib.ToString = function(self, Value, Store, Indent)
+	if self ~= lib then Value = self Store = Value Indent = Store end
+	Indent = Indent or 0
 	local Type = typeof(Value)
 	if Type == "Vector2" then
 		return "Vector2.new("..(Value==Vector2.new()and ")" or Value.X..", "..Value.Y..")")
@@ -1052,17 +1053,38 @@ lib.ToString = function(self, Value, Store)
 	elseif Type == "Instance" then
 		return (Store and Store[Value]) or (Value == game and "game" or Value == workspace and "workspace") or "nil"
 	elseif Type == "string" then
-		return string.format("%q", Value)
+		return lib:QuoteString(Value)
 	elseif Type == "number" or Type == "boolean" or Type == "nil" then
 		return tostring(Value)
 	elseif Type == "table" then
-		local Parts = {}
-		for Key, Item in pairs(Value) do
-			table.insert(Parts, "["..lib:ToString(Key).."] = "..lib:ToString(Item))
+		local Result = "{"
+		local NextIndent = Indent + 1
+		local Padding = string.rep("\t", NextIndent)
+		local Length = 0
+		while Value[Length + 1] ~= nil do
+			Length = Length + 1
 		end
-		return "{"..table.concat(Parts, ", ").."}"
+		for Position = 1, Length do
+			Result = Result.."\n"..Padding..lib:ToString(Value[Position], Store, NextIndent)..","
+		end
+		for Index, Value in pairs(Value) do
+			local IsArrayKey = typeof(Index) == "number" and Index >= 1 and Index <= Length and Index % 1 == 0
+			if not IsArrayKey then
+				Result = Result.."\n"..Padding
+				if typeof(Index) == "string" and Index:match("^[%a_][%w_]*$") then
+					Result = Result..Index
+				else
+					Result = Result.."["..lib:ToString(Index, Store, NextIndent).."]"
+				end
+				Result = Result.." = "..lib:ToString(Value, Store, NextIndent)..","
+			end
+		end
+		if next(Value) then
+			Result = Result.."\n"..string.rep("\t", Indent)
+		end
+		return Result.."}"
 	end
-	return tostring(Value)
+	return lib:QuoteString(tostring(Value))
 end
 lib.QuoteString = function(self, String)
 	if self ~= lib then String = self end
@@ -1079,16 +1101,57 @@ lib.QuoteString = function(self, String)
 end
 lib.TableToString = function(self, Table, Indent)
 	if self ~= lib then Table, Indent = self, Table end
+	if typeof(Table) ~= "table" then return end
 	Indent = Indent or 0
-	if typeof(Table) == "string" then
+	local Type = typeof(Table)
+	if Type == "Vector2" then
+		return "Vector2.new("..(Table==Vector2.new()and ")" or Table.X..", "..Table.Y..")")
+	elseif Type == "Vector3" then
+		return "Vector3.new("..(Table==Vector3.new()and ")" or Table.X..", "..Table.Y..", "..Table.Z..")")
+	elseif Type == "CFrame" then
+		local X, Y, Z, R00, R01, R02, R10, R11, R12, R20, R21, R22 = Table:GetComponents()
+		return "CFrame.new("..(Table==CFrame.new()and ")" or X..", "..Y..", "..Z..", "..R00..", "..R01..", "..R02..", "..R10..", "..R11..", "..R12..", "..R20..", "..R21..", "..R22..")")
+	elseif Type == "Vector2int16" then
+		return "Vector2int16.new("..(Table==Vector2int16.new()and ")" or Table.X..", "..Table.Y..")")
+	elseif Type == "Vector3int16" then
+		return "Vector3int16.new("..(Table==Vector3int16.new()and ")" or Table.X..", "..Table.Y..", "..Table.Z..")")
+	elseif Type == "Color3" then
+		return "Color3.new("..(Table==Color3.new()and ")" or Table.R..", "..Table.G..", "..Table.B..")")
+	elseif Type == "BrickColor" then
+		return "BrickColor.new("..string.format("%q", Table.Name)..")"
+	elseif Type == "UDim" then
+		return "UDim.new("..(Table==UDim.new()and ")" or Table.Scale..", "..Table.Offset..")")
+	elseif Type == "UDim2" then
+		return "UDim2.new("..(Table==UDim2.new()and ")" or Table.X.Scale..", "..Table.X.Offset..", "..Table.Y.Scale..", "..Table.Y.Offset..")")
+	elseif Type == "Rect" then
+		return "Rect.new("..(Table==Rect.new()and ")" or Table.Min.X..", "..Table.Min.Y..", "..Table.Max.X..", "..Table.Max.Y..")")
+	elseif Type == "NumberRange" then
+		return "NumberRange.new("..Table.Min..", "..Table.Max..")"
+	elseif Type == "Ray" then
+		return "Ray.new("..lib:ToString(Table.Origin)..", "..lib:ToString(Table.Direction)..")"
+	elseif Type == "NumberSequence" then
+		local Points = {}
+		for _, Point in ipairs(Table.Keypoints) do
+			table.insert(Points, "NumberSequenceKeypoint.new("..Point.Time..", "..Point.Table..", "..Point.Envelope..")")
+		end
+		return "NumberSequence.new({"..table.concat(Points, ", ").."})"
+	elseif Type == "ColorSequence" then
+		local Points = {}
+		for _, Point in ipairs(Table.Keypoints) do
+			table.insert(Points, "ColorSequenceKeypoint.new("..Point.Time..", "..lib:ToString(Point.Table)..")")
+		end
+		return "ColorSequence.new({"..table.concat(Points, ", ").."})"
+	elseif Type == "EnumItem" then
+		return tostring(Table)
+	elseif Type == "Enum" then
+		return "Enum."..tostring(Table)
+	elseif Type == "Instance" then
+		return (Table == game and "game" or Table == workspace and "workspace") or "nil"
+	elseif Type == "string" then
 		return lib:QuoteString(Table)
-	elseif typeof(Table) == "number" then
+	elseif Type == "number" or Type == "boolean" or Type == "nil" then
 		return tostring(Table)
-	elseif typeof(Table) == "boolean" then
-		return tostring(Table)
-	elseif Table == nil then
-		return "nil"
-	elseif typeof(Table) == "table" then
+	elseif Type == "table" then
 		local Result = "{"
 		local NextIndent = Indent + 1
 		local Padding = string.rep("\t", NextIndent)
