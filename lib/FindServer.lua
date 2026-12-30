@@ -14,6 +14,15 @@ end
 if not Found then
     JoinedServer[#JoinedServer+1] = game.JobId
     
+    local SourceCode = [==[
+    local HttpService = game:GetService("HttpService")
+    _G.Name = "]==]..TargetName..[==["
+    _G.JoinedServer = HttpService:JSONDecode(']==]..HttpService:JSONEncode(JoinedServer)..[==[')
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/lego89-main/Scripts/refs/heads/main/lib/FindServer.lua"))()
+    ]==]
+    setclipboard(SourceCode)
+    clear_teleport_queue()
+    queue_on_teleport(SourceCode)
     local Servers = {}
     local Req = game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Desc&limit=100&excludeFullGames=true")
     local Body = HttpService:JSONDecode(Req)
@@ -26,19 +35,6 @@ if not Found then
         end
     end
     if #Servers > 0 then
-		while true do
-            task.wait()
-            TeleportService:TeleportToPlaceInstance(game.PlaceId, Servers[math.random(1, #Servers)], Players.LocalPlayer)
-		end
+		TeleportService:TeleportToPlaceInstance(game.PlaceId, Servers[math.random(1, #Servers)], Players.LocalPlayer)
     end
 end
-
-local SourceCode = [==[
-local HttpService = game:GetService("HttpService")
-_G.Name = "]==]..TargetName..[==["
-
-_G.JoinedServer = HttpService:JSONDecode(']==]..HttpService:JSONEncode(JoinedServer)..[==[')
-loadstring(game:HttpGet("https://raw.githubusercontent.com/lego89-main/Scripts/refs/heads/main/lib/FindServer.lua"))()
-]==]
-setclipboard(SourceCode)
-queue_on_teleport(SourceCode)
